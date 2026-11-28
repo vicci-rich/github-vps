@@ -27,7 +27,10 @@ def rpc(method, params):
     req = urllib.request.Request(RPC, data=json.dumps({"jsonrpc":"2.0","method":method,"params":params,"id":1}).encode(),
                                  headers={"Content-Type":"application/json"})
     with urllib.request.urlopen(req, timeout=20) as r:
-        return json.loads(r.read())["result"]
+        payload = json.loads(r.read())
+    if "error" in payload:
+        raise RuntimeError("%s failed: %s" % (method, json.dumps(payload["error"])[:300]))
+    return payload["result"]
 
 def rlp(item):
     if isinstance(item, int):
@@ -68,7 +71,12 @@ def sign_tx(nonce, to, value, data, gas=3000000, gas_price=1, sk=None):
         recid ^= 1
     sig = rs + ss
     v = recid + 35   # EIP-155 chainId 0
-    signed = rlp(unsigned + [v, sig[:32], sig[32:]])
+    # RLP integers must be canonical: strip leading zero bytes from r and s
+    def _int_bytes(x):
+        b = x.to_bytes(32, "big").lstrip(b"\x00")
+        return b
+    signed = rlp(unsigned + [v, _int_bytes(int.from_bytes(sig[:32], "big")),
+                              _int_bytes(int.from_bytes(sig[32:], "big"))])
     return "0x" + signed.hex()
 
 def send(raw):
