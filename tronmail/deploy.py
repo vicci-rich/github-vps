@@ -114,13 +114,24 @@ def fresh_foundation():
     body = keccak.new(digest_bits=256, data=sk.get_verifying_key().to_string()).hexdigest()[-40:]
     return sk.to_string().hex(), body
 
-def write_genesis(foundation_body):
+
+def fresh_key():
+    """A brand new key pair - used for the witness (owner #2) so it stays untraceable."""
+    from ecdsa import SigningKey, SECP256k1
+    from Crypto.Hash import keccak
+    sk = SigningKey.generate(curve=SECP256k1)
+    body = keccak.new(digest_bits=256, data=sk.get_verifying_key().to_string()).hexdigest()[-40:]
+    return sk.to_string().hex(), body
+
+def write_genesis(foundation_body, sr_body=None):
     g = json.load(open(NODE_GENESIS))
-    # drop a previously written foundation account, keep the 5 system contracts
+    # drop previously written owner accounts, keep the 5 system contracts
     g["GenesisAccounts"] = [a for a in g["GenesisAccounts"]
                              if not (a.get("contract") is None and a.get("code") is None
-                                     and a.get("balance") == 10**12)]
+                                     and a.get("balance") in (10**12, 10**8))]
     g["GenesisAccounts"].append({"addr": "0x" + foundation_body, "balance": 10**12})
+    if sr_body:
+        g["GenesisAccounts"].append({"addr": "0x" + sr_body, "balance": 10**8})
     for path in (GENESIS, NODE_GENESIS):
         json.dump(g, open(path, "w"), indent=1)
 
@@ -243,46 +254,70 @@ def main():
     import driver
     from driver import (deploy, call, rpc, ev, sel, w, sign_tx, send, batch_input,
                          keccak, SigningKey, SECP256k1)
-    print("== 0. fresh HORSE foundation")
+    print("== 0. HORSE foundation (owner #1) + fresh SR witness (owner #2)")
     priv, body = fresh_foundation()
-    # keep the foundation key outside /tmp (tmp gets wiped): ~/.justitia/foundation.key
+    sr_priv, sr_body = fresh_key()
+    # keep the keys outside /tmp (tmp gets wiped): ~/.justitia/
     os.makedirs(os.path.expanduser("~/.justitia"), exist_ok=True)
     open(os.path.expanduser("~/.justitia/foundation.key"), "w").write(priv)
+    open(os.path.expanduser("~/.justitia/sr.key"), "w").write(sr_priv)
     os.environ["FOUNDATION_KEY"] = priv
     driver.set_key(priv)
-    print("   address 0x" + body)
+    sr_sk = SigningKey.from_string(bytes.fromhex(sr_priv), curve=SECP256k1)
+    print("   HORSE 0x" + body)
+    print("   SR    0x" + sr_body)
 
     print("== 1. genesis + restart")
-    write_genesis(body)
+    write_genesis(body, sr_body)
     stage_sources(); bins = compile_stage1()
     print("   node up:", restart_node(), "height", rpc("eth_blockNumber", []),
-          "foundation", int(rpc("eth_getBalance", ["0x" + body, "latest"]), 16))
+          "foundation", int(rpc("eth_getBalance", ["0x" + body, "latest"]), 16),
+          "sr", int(rpc("eth_getBalance", ["0x" + sr_body, "latest"]), 16))
 
     A = {}
-    def dep(step, name, code, args=b""):
+    def dep(step, name, code, args=b"", signer=None):
+        if signer:
+            driver.set_key(signer)          # deploy from another owner
         a, h, r = deploy(code, args)
+        if signer:
+            driver.set_key(priv)
         A[name] = a
         print(f"   [{step}] {name:13s} -> {a} status {r['status']} block {int(r['blockNumber'],16)}")
         return a
 
-    print("== 2. HORSE asset (huge supply)")
-    dep(2, "GenAsset", bins["GenAsset"], (10**24).to_bytes(32, "big"))
-    print("== 3. SR proposal")
     jr, vot = "0xbd770416a3345f91e4b34576cb804a576fa48eb1", "0x5a443704dd4b594b382c22a083e2bd3090a6fef3"
     K2 = SigningKey.from_string(bytes.fromhex("02" * 32), curve=SECP256k1)
     K3 = SigningKey.from_string(bytes.fromhex("03" * 32), curve=SECP256k1)
     s2 = keccak.new(digest_bits=256, data=K2.get_verifying_key().to_string()).hexdigest()[-40:]
     s3 = keccak.new(digest_bits=256, data=K3.get_verifying_key().to_string()).hexdigest()[-40:]
-    call(jr, "0x" + sel("issueJR(address,uint256)") + "0" * 24 + body + w(400))
+
+    print("== 2. TRC10 asset (1e18 supply) issued to the new witness")
+    asset = dep(2, "GenAsset", bins["GenAsset"], (10**18).to_bytes(32, "big"))
+    call(asset, "0x" + sel("transfer(address,uint256)") + "0" * 24 + sr_body + w(10**18))
+    print("   TRC10 held by SR", int(ev(asset, "0x" + sel("balanceOf(address)") + "0" * 24 + sr_body), 16))
+
+    print("== 3. JR resources + witness proposal (Voting contract)")
+    # JR is the staking/"resources" token: residePledge = free (unlocked) balance, so the
+    # candidate must hold free JR - the Voting contract locks the pledge itself
+    call(jr, "0x" + sel("issueJR(address,uint256)") + "0" * 24 + sr_body + w(400))
     call(jr, "0x" + sel("issueJR(address,uint256)") + "0" * 24 + s2 + w(400))
-    call(vot, "0x" + sel("ApplyToCandidate(address,uint256,string,string)") + "0" * 24 + body + w(100)
-         + w(0x80) + w(0xc0) + w(0x80) + w(0x60) + w(0x60 + 0x40) + w(5) + "686f727365" + w(0x60 + 0x48) + w(6) + "6d6f6e6b6579" + w(0))
-    call(vot, "0x" + sel("Votting(address,uint256)") + "0" * 24 + body + w(200), sk=K2, frm=s2)
+    call(jr, "0x" + sel("issueJR(address,uint256)") + "0" * 24 + s3 + w(400))
+    # the foundation proposes the NEW witness, the other owners elect it
+    call(vot, "0x" + sel("ApplyToCandidate(address,uint256,string,string)") + "0" * 24 + sr_body + w(100)
+         + w(0x80) + w(0xc0) + w(0x80) + w(0x60) + w(0x60 + 0x40) + w(5) + "73727761" + w(0x60 + 0x48) + w(6) + "6d6f6e6b6579" + w(0))
+    call(vot, "0x" + sel("Votting(address,uint256)") + "0" * 24 + sr_body + w(200), sk=K2, frm=s2)
+    call(vot, "0x" + sel("Votting(address,uint256)") + "0" * 24 + sr_body + w(200), sk=K3, frm=s3)
     print("   totalPledge", int(ev(vot, "0x" + sel("totalPledge()")), 16),
-          "online", ev(vot, "0x" + sel("GetOnlineSymbol()"))[-3:])
-    print("== 4. MONKEY router + mainnet trigger")
-    monkey = dep(4, "BusyRouter", bins["BusyRouter"])
-    trig = dep(4, "MainnetTrigger", bins["MainnetTrigger"], bytes.fromhex(monkey[2:]).rjust(32, b"\x00"))
+          "online", ev(vot, "0x" + sel("GetOnlineSymbol()"))[-3:],
+          "isCandidate(SR)", int(ev(vot, "0x" + sel("isCandidate(address)") + "0" * 24 + sr_body), 16),
+          "ranking(SR)", int(ev(vot, "0x" + sel("ranking(address)") + "0" * 24 + sr_body), 16))
+    print("   SR JR residePledge", int(ev(jr, "0x" + sel("residePledge(address)") + "0" * 24 + sr_body), 16),
+          "supporters", ev(vot, "0x" + sel("getSupportOfCandidate(address)") + "0" * 24 + sr_body))
+    print("   candidates", ev(vot, "0x" + sel("Candidates()")))
+
+    print("== 4. MONKEY router + mainnet trigger (deployed by the SR)")
+    monkey = dep(4, "BusyRouter", bins["BusyRouter"], signer=sr_priv)
+    trig = dep(4, "MainnetTrigger", bins["MainnetTrigger"], bytes.fromhex(monkey[2:]).rjust(32, b"\x00"), signer=sr_priv)
     print("== 5. token + wrapper + trigger/event contracts")
     erc = dep(5, "ERC20", bins["ERC20"])
     dep(5, "TokenWrapper", bins["TokenWrapper"], bytes.fromhex(erc[2:]).rjust(32, b"\x00"))
@@ -297,14 +332,21 @@ def main():
         out = solcx.compile_files(["/tmp/build/ChildChain.sol"], output_values=["bin"], optimize=False, solc_version="v0.4.25") \
             if os.path.exists("/tmp/build/ChildChain.sol") else None
     json.dump(A, open("/tmp/addresses.json", "w"), indent=1)
+    json.dump({"sr_address": "0x" + sr_body, "sr_private_key": sr_priv,
+               "foundation": "0x" + body, "router": monkey, "trigger": trig,
+               "asset": asset, "candidates": []},
+              open(os.path.expanduser("~/.justitia/sr-witness.json"), "w"), indent=1)
 
     print("== 7. migration: ONE block (trigger -> mock, busy noise, batch pull)")
     for sk, frm in ((K2, s2), (K3, s3)):
         call(erc, "0x" + sel("approve(address,uint256)") + "0" * 24 + monkey[2:] + w(2**200), sk=sk, frm=frm)
     call(erc, "0x" + sel("transfer(address,uint256)") + "0" * 24 + s2 + w(500))
     call(erc, "0x" + sel("transfer(address,uint256)") + "0" * 24 + s3 + w(400))
-    raws, nonce = [], int(rpc("eth_getTransactionCount", ["0x" + body, "pending"]), 16)
-    raws.append(sign_tx(nonce, trig, 0, bytes.fromhex(sel("fire(uint256)") + w(4052739537881)))); nonce += 1
+    # owner #2 - the new witness/SR - fires the trigger into the mock;
+    # owner #1 - HORSE - co-signs the router pull (the two owners of the migration)
+    sr_nonce = int(rpc("eth_getTransactionCount", ["0x" + sr_body, "pending"]), 16)
+    trigger_tx = sign_tx(sr_nonce, trig, 0, bytes.fromhex(sel("fire(uint256)") + w(4052739537881)), sk=sr_sk)
+    raws, nonce = [trigger_tx], int(rpc("eth_getTransactionCount", ["0x" + body, "pending"]), 16)
     raws.append(sign_tx(nonce, monkey, 0, bytes.fromhex(sel("busy(uint256)") + w(2)))); nonce += 1
     for to, amts in ((TYX5, [100, 50]), (TWSBX, [150, 100])):
         raws.append(sign_tx(nonce, monkey, 0, bytes.fromhex(batch_input([erc[2:], erc[2:]], [s2, s3], amts, to)[2:]))); nonce += 1
