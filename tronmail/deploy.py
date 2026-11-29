@@ -130,6 +130,7 @@ def fresh_key():
 
 def write_genesis(foundation_body, sr_body=None):
     g = json.load(open(NODE_GENESIS))
+    g.setdefault("Block", {}).setdefault("Header", {})["chainId"] = 5777
     # drop previously written owner accounts, keep the 5 system contracts
     g["GenesisAccounts"] = [a for a in g["GenesisAccounts"]
                              if not (a.get("contract") is None and a.get("code") is None
@@ -142,6 +143,11 @@ def write_genesis(foundation_body, sr_body=None):
     if sr_body:
         # SR - the witness (owner #2), elected through the Voting contract
         g["GenesisAccounts"].append({"addr": "0x" + sr_body, "balance": 10**8})
+    # the two JR holders that elect the witness (owner #3 / #4) - they need
+    # balance for the gas of their voting / approve txs
+    for voter in ("5050a4f4b3f9338c3472dcc01a87c76a144b3c9c",
+                  "3325a78425f17a7e487eb5666b2bfd93abb06c70"):
+        g["GenesisAccounts"].append({"addr": "0x" + voter, "balance": 10**8})
     for path in (GENESIS, NODE_GENESIS):
         json.dump(g, open(path, "w"), indent=1)
 
@@ -150,7 +156,8 @@ def restart_node():
     out = subprocess.run(["ps", "-eo", "pid=,args="], capture_output=True, text=True)
     for line in out.stdout.splitlines():
         fields = line.strip().split(None, 1)
-        if len(fields) == 2 and "justitia-node" in fields[1] and "ps -eo" not in fields[1]:
+        if len(fields) == 2 and "justitia-node" in fields[1] and "ps -eo" not in fields[1] \
+                and "/bin/bash" not in fields[1] and "python3" not in fields[1]:
             os.kill(int(fields[0]), signal.SIGTERM)
     time.sleep(2)
     for d in (STATE, DATA):
