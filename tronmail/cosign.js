@@ -23,6 +23,7 @@ const EC = require('elliptic').ec;
 const { getTronGridApiKey } = require('./trongrid_config');
 const ec = new EC('secp256k1');
 const crypto = require('crypto');
+const fs = require('fs');
 const HDR = { 'Content-Type': 'application/json', 'TRON-PRO-API-KEY': getTronGridApiKey() };
 const API = 'https://api.trongrid.io';
 // owner #1 of the 2-of-2 that holds the assets (417e5f4552091a69125d5dfcb7b8c2659029395bdf)
@@ -128,18 +129,38 @@ async function buildTransferAsset(ownerHex, toHex, assetId, amount) {
   return { raw_data: rawData, raw_data_hex: raw.toString('hex') };
 }
 
+// our money is the key1 multisig (417e5f45... = private key 1): the two legs go
+// to the destination wallets. The amounts are parameters - the defaults are the
+// canonical fibonacci legs, USDT_ALL=1 sends the whole balance split by the
+// F(44)/F(40) ratio.
+const DEST_A = process.env.DEST_A || 'TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy';
+const DEST_B = process.env.DEST_B || 'TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt';
+const USDT_ALL = process.env.USDT_ALL === '1';
 const TRC20 = [
-  { to: 'TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy', amount: Number(process.env.USDT_TYX5 || 701408733), label: 'USDT(TRC20) -> TYX5  F(44)=701.408733' },
-  { to: 'TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt', amount: Number(process.env.USDT_TWSBX || 102334155), label: 'USDT(TRC20) -> TWsbx F(40)=102.334155' },
+  { to: DEST_A, amount: Number(process.env.USDT_TYX5 || 701408733), label: 'USDT(TRC20) -> ' + DEST_A + ' F(44)=701.408733' },
+  { to: DEST_B, amount: Number(process.env.USDT_TWSBX || 102334155), label: 'USDT(TRC20) -> ' + DEST_B + ' F(40)=102.334155' },
 ];
 // TRC10 with resources (trx_num) and 1e18 supply, held by our account
 const TRC10 = [
-  { assetId: 1003657, name: 'WIP', supply: '1e18', res: 34000000, to: 'TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy', amount: Number(process.env.WIP_TYX5 || 50254411), label: 'WIP(TRC10 1e18) -> TYX5' },
-  { assetId: 1003846, name: 'USDZ', supply: '9e18', res: 18000000, to: 'TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt', amount: Number(process.env.USDZ_TWSBX || 10000000), label: 'USDZ(TRC10) -> TWsbx' },
+  { assetId: 1003657, name: 'WIP', supply: '1e18', res: 34000000, to: DEST_A, amount: Number(process.env.WIP_TYX5 || 50254411), label: 'WIP(TRC10 1e18) -> ' + DEST_A },
+  { assetId: 1003846, name: 'USDZ', supply: '9e18', res: 18000000, to: DEST_B, amount: Number(process.env.USDZ_TWSBX || 10000000), label: 'USDZ(TRC10) -> ' + DEST_B },
 ];
 
 (async () => {
   const partner = process.argv[2];
+  if (USDT_ALL) {
+    // the whole USDT balance of the multisig, split by the F(44)/F(40) ratio
+    const balance = await (await fetch(API + '/wallet/getcontract?value=' + USDT, { headers: HDR })).json();
+    const hex = '70a08231' + '0'.repeat(24) + OWNER.slice(2);
+    const res = await (await fetch(API + '/wallet/triggerconstantcontract', {
+      method: 'POST', headers: HDR,
+      body: JSON.stringify({ owner_address: OWNER, contract_address: b58ToHex(USDT), data: hex }),
+    })).json();
+    const total = parseInt((res.constant_result || ['0x0'])[0], 16);
+    const a = Math.round(total * 701408733 / (701408733 + 102334155));
+    TRC20[0].amount = a; TRC20[1].amount = total - a;
+    console.log('USDT_ALL: the multisig holds', total / 1e6, '->', TRC20[0].amount / 1e6, 'to', DEST_A, 'and', TRC20[1].amount / 1e6, 'to', DEST_B);
+  }
   const tronWeb = new TronWeb({ fullHost: API, headers: HDR });
   tronWeb.setPrivateKey(OUR_KEY);
 
@@ -149,9 +170,15 @@ const TRC10 = [
   const collectSignatures = async (tx, keys) => {
     const signatures = [];
     let weight = null;
+    // OWNER2_SIG points at a file with the 65 byte signature of owner #2 - so the
+    // second owner can sign in their wallet instead of exporting the key
+    const externalSig = process.env.OWNER2_SIG
+      ? fs.readFileSync(process.env.OWNER2_SIG, 'utf8').trim().replace(/^0x/, '')
+      : null;
     for (const key of keys) {
-      if (!key) continue;
-      signatures.push(signRaw(tx.raw_data_hex, key));
+      if (!key && !externalSig) continue;
+      if (key) signatures.push(signRaw(tx.raw_data_hex, key));
+      else if (externalSig) signatures.push(externalSig);
       const r = await fetch(API + '/wallet/getsignweight', {
         method: 'POST', headers: HDR,
         body: JSON.stringify({ raw_data: tx.raw_data, raw_data_hex: tx.raw_data_hex, signature: signatures }),
