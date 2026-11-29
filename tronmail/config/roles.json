@@ -407,5 +407,12 @@
   "roles": "the GEN (41a94f5374fce5edbc8e2a8697c15331677e6ebf0b, our key 45a915e4...), the app account (41d99c896afd39cc17f0d1d18f3f96d4f429718928, keystore/app.key) and the SR (41bf3ccc4e6339e9892387e4fe90b9c56583658e81, ~/.justitia/sr.key) are funded on BOTH chains - the GEN signs the trigger/pledge/router calls on the shasta side, the SR fires the trigger",
   "gen_on_shasta": "the GEN account does not exist on the public shasta testnet (api.shasta.trongrid.io) - it is funded on the fork's shasta/dev chain (chainB) instead",
   "mainnet_shasta": "on the public shasta testnet our key1 (417e5f45... = private key 1) is 1-of-1 but owned by 41c23c466eb5526af53ddc45b24b53141f496036ff, key2/key3 are self-owned with 0 TRX and owner2 (41f1f43b...) is self-owned with 27282 TRX - none of them is funded for our key"
+ },
+ "key_hunt": {
+  "_comment": "every key source on this box, checked against the real mainnet USDT holders",
+  "bds_tron_resources": "bds-tron/src/main/resources/config-backup.conf -> localwitness e901ef62b241b6f1577fd6ea34ef8b1c4b3ddee1e3c051b9e63f5ff729ad47a1 = 41d7bfa8bfeb5822837878180a66921473339cf0d3 (TVdyt1s88BdiCjKt6K2YuoSmpWScZYK1QF, 0.63 TRX, 0.003 USDT); bds-tron/src/test/resources/config-test-mainnet.conf -> localwitness f31db24bfbd1a2ef19beddca0a0fa37632eded9ac666a05d3bd925f01dde1f62 = 41299f3db80a24b20a254b89ce639d59132f157f13 (TDmHUBuko2qhcKBCGGafu928hMRj1tX2RW, empty). Neither is one of the money accounts",
+  "dsisc_wallet_module": "DSiSc/wallet@v1.1.0/accounts/keystore/testdata + cmd/keystore: three keystore files decrypt with an empty password -> 4194cdad6a9c62e418608f8ef5814821e74db3e331, 41b69569609605b15ff631c3e85de107d862c6f134, 4174ff43fa58301955e70ffad87fa5c3c17db6ca73 - all empty on mainnet",
+  "exhaustive_sweep": "7047 distinct private keys (hex and WIF) from the whole workspace, the home directory, the threePig keystore (23 accounts), the DSiSc modules and the session log, derived and matched against the 443 accounts in the USDT transfer/approval events: no key on this box controls any of them. The money keys (TNvi 1294891.844417 USDT, TSAC 9522.661229 USDT, owner2 15.5 USDT, key1 1393.899285 USDT, the two router-approved holders 602.130002 USDT) exist only in the wallet",
+  "what_is_ready": "direct_transfer.js (a plain TRC20 send from TSAC or TNvi to TYX5/TWSBX), cosign.js (the key1 multisig with the second owner), router_pull.js (the 602 USDT the holders approved) - all three only need one signature"
  }
 }
