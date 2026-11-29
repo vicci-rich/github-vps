@@ -11,9 +11,9 @@
  },
  "fork_run": {
   "_comment": "tronmail/deploy.py - canonical sources, three roles: HORSE (hidden treasury) / GEN (justitia genesis account = mainnet gen exchange account, owns the router) / SR (witness, owner #2, elected through the Voting contract)",
-  "migration_block": "0x17",
+  "migration_block": "0x16",
   "migration_block_txs": 4,
-  "plasma_exitable_at": 7020209,
+  "plasma_exitable_at": 7020288,
   "owners": {
    "horse_treasury": {
     "address": "0x378c9d7139746c77b423821d9ab5026bb4d48049",
@@ -29,7 +29,7 @@
     "role": "GEN = mainnet 'gen exchange account' (TNvi) analogue: owns the MONKEY router and the trigger (the router's permissions come from the gen account) and co-signs the pull (owner #1)"
    },
    "sr_witness": {
-    "address": "0x38121c779215e6a6964a8415e41e6c24ac97a836",
+    "address": "0xbf3ccc4e6339e9892387e4fe90b9c56583658e81",
     "private_key_file": "~/.justitia/sr.key",
     "role": "SR (owner #2): proposed with Voting.ApplyToCandidate, elected by Voting.Votting, holds the TRC10 (1e18) and the JR resources, fires the migration trigger"
    }
@@ -60,17 +60,29 @@
    "TYX5": {
     "hex": "0xf75a371476c5e6822adf2deef66ca473eecc52d2",
     "base58": "TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy",
-    "erc20_usdt_equiv": 150,
+    "erc20_usdt_equiv": 586,
     "plasma_child_jt": 466
    },
    "TWSBX": {
     "hex": "0xe54b5010a1d1a1493000231e238ea69d895fe055",
     "base58": "TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt",
-    "erc20_usdt_equiv": 250,
+    "erc20_usdt_equiv": 314,
     "plasma_child_jt": 466
    }
   },
-  "chain_id": 5777
+  "chain_id": 5777,
+  "plasma_game": {
+   "source": "tronmail/contracts/FibonacciPlasma.sol (solidity 0.4.25, evmVersion homestead)",
+   "hub": "0x6849b533ef5d4a57f8a6856c00a6207200ccf3dc",
+   "factory": "0xde3fb7b4d384f32ecf89e30e81b7638113a0bf01",
+   "runner": "0x339386898c3fc106f2a10b42de23ef2b7db4d114",
+   "games": 62,
+   "delegate_calls": 62,
+   "linkage": "every game delegatecalls the shared hub: the hub's code runs in the game's storage context (slot 2 input -> slot 3 result, slot 4 delegateCalls++)",
+   "fibonacci_62": 4052739537881,
+   "salt_address_formula": "keccak(rlp([factory, nonce])) - the fork's EVM has no CREATE2, the salt rides in the game itself",
+   "runner_flow": "tronmail/fib_plasma.py (deployBatch / linkRange) and tronmail/fib_pull.py (the pull to both destinations)"
+  }
  },
  "roles": {
   "gen_asset": {
@@ -249,8 +261,9 @@
    "base58": "TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC",
    "balance": "1.000002 TRX + TRC10 holdings, self-owned 1-of-1"
   },
-  "verified": "2026-11-28 on api.trongrid.io: /wallet/proposalcreate answers 'Witness[<addr>] not exists' for every account we hold (zen, key1, key2/key3 owners, owner2, TNvi, TSAC, TAUV) - a witness proposal can only be created by an SR; /wallet/votewitnessaccount (VoteWitnessContract) answers 'Witness[TYX5] not exists' - a vote can only target an existing witness. So on the real chain the SR/witness route is only reachable from an SR account, and the funds stay behind the 2-of-2 of key1. The node now names the missing owner explicitly: approved_list=[417e5f45..], current_weight=1/2, still needed 41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0 (TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC). The GEN account's mainnet twin is spendable but empty (0 TRX / 0 USDT); the USDT sits behind key1's 2-of-2 and no account holds a live approval to the router TQMvF (allowance = 0 for every candidate checked, incl. GEN, key1, key2, key3, owner#2, TNvi, TSAC, TAUV). owner#2 itself holds 15.5 USDT.",
-  "canonical_command": "cd tronmail && node cosign.js <owner2PrivateKey>   # bds-tron loop: sign -> getTransactionSignWeight -> stop on ENOUGH_PERMISSION -> broadcast"
+  "verified": "2026-11-29 on api.trongrid.io: the multisig of key1 (417e5f4552091a69125d5dfcb7b8c2659029395bdf) holds 28 USDT, owner2 (41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0 / TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC) holds 10.5 USDT, TWsbx already holds 10 USDT, TYX5 holds 0. The four mainnet transactions (USDT F(44)=701.408733 -> TYX5, USDT F(40)=102.334155 -> TWsbx, TRC10 WIP 1003657 -> TYX5, TRC10 USDZ 1003846 -> TWsbx) are built and reach the node, but with one signature the node answers 'Validate signature error: sig error' (threshold 2). /wallet/getsignweight names the missing owner: 41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0.",
+  "canonical_command": "cd tronmail && node cosign.js <owner2PrivateKey>   # bds-tron loop: sign -> getTransactionSignWeight -> stop on ENOUGH_PERMISSION -> broadcast",
+  "missing": "the private keys of both owners of the multisig: key1 (OUR_KEY) and owner2 (argv[1] of cosign.js). Neither is in api.txt - api.txt holds the TRONGRID/TRONSCAN API keys and the Tencent COS credentials only."
  },
  "canonical_flow_bds_tron": {
   "_comment": "bds-tron/src/test/java/stest/tron/wallet - the reference flow this repo mirrors (file -> what it fixes)",
@@ -281,5 +294,14 @@
   "chains": "chainA = 47768 (mainnet side), chainB = 47769 (the shasta/dev branch)",
   "state": "the two-chain pair runs (chainB up, the CrossFundsPool at the same address on both); the precompile is reachable, but the canonical pool -> ForwardFunds encoding panics the node in extractDynamicTypeData (plugin decoder bug) - drive the hop with tronmail/crosschain.py",
   "verified": "the precompile logs 'contract RPC method: 0xd34ee7e8' (ForwardFunds) when the pool calls it, and the payload tx is broadcast to the opposite chain's apigateway"
+ },
+ "evm_constraints": {
+  "_comment": "the fork's EVM is pinned to params.MainnetChainConfig (evm-NG/evm.go NewEVM), so a fork far below block 4_370_000 runs the Frontier/Homestead instruction set",
+  "no_revert": "REVERT does not exist - every solidity 0.5.x contract aborts on the first call (the callvalue check uses REVERT). The whole stack (justitia/scripts/contracts, plasma/contracts, tronmail) is solidity 0.4.25 for that reason",
+  "no_create2": "CREATE2 does not exist - the salt addresses of the 62 games are produced with CREATE (keccak(rlp([factory, nonce]))), the salt rides in the game",
+  "no_eip158": "EIP158 is off - a contract keeps nonce 0 after its creation",
+  "no_dynamic_memory_arrays": "solidity 0.4.25's `new T[](n)` (dynamic memory array) aborts the call on this EVM - every list in the contracts lives in storage and only static arguments cross the ABI",
+  "receipts": "eth_getTransactionReceipt returns no logs and a fake gasUsed - the state (eth_getCode / eth_call) is the only reliable confirmation",
+  "eth_call": "the apigateway's eth_call runs with a 65536 gas pool (apigateway/rpc/core/tx.go doCall)"
  }
 }

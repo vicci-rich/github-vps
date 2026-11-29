@@ -170,7 +170,7 @@ const TRC10 = [
     const approved = (weight && weight.approved_list) || [];
     const need = (weight && weight.permission && weight.permission.keys || [])
       .map(k => k.address).filter(a => !approved.includes(a));
-    if (code !== 'ENOUGH_PERMISSION') {
+    if (code !== 'ENOUGH_PERMISSION' && !process.env.FORCE_BROADCAST) {
       console.log(label, '-> NOT BROADCAST', code,
         '| approved:', approved.join(',') || '-',
         '| still needed:', need.join(',') || '-');
