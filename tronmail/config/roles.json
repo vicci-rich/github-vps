@@ -399,5 +399,13 @@
   ],
   "one_action_that_makes_us_autonomous": "send ~10 TRX to the GEN account 41a94f5374fce5edbc8e2a8697c15331677e6ebf0b (our key 45a915e4..., TriggerSmartContract allowed, currently 0 TRX): that covers the energy of the two prepared router pulls (602.130004 USDT -> 525.5 TYX5 / 76.63 TWSBX) and from then on the fork side of the migration is signed and broadcast by us alone",
   "fastest_for_the_money_now": "TSAC (9502.661230 USDT) and TNvi (1300136.947593 USDT) are 1-of-1 self-owned - a plain USDT transfer from either to TYX5/TWSBX needs no second signature and no router"
+ },
+ "fork_operations": {
+  "_comment": "how the two chains of the fork are run and what survives a restart",
+  "chains": "chainA = 47768 (the mainnet side), chainB = 47769 (the shasta/dev branch). Both carry the genesis contracts (JR, Voting, WhileList, MetaData, CrossFundsPool); the role stack (token, wrapper, trigger/event, plasma root/child, the MONKEY router + mainnet trigger) is deployed with tronmail/deploy_stack.py",
+  "one_pass": "the fork's state does not survive a killed node (the contract storage is lost), so the whole flow is run from a fresh chain by tronmail/run_fork.sh: node -> funded roles -> deploy_stack.py -> migrate.py (the one block migration) -> fib_plasma.py (the 62 games, the delegate calls, the plasma exit) -> fib_pull.py (the pull to both destinations)",
+  "roles": "the GEN (41a94f5374fce5edbc8e2a8697c15331677e6ebf0b, our key 45a915e4...), the app account (41d99c896afd39cc17f0d1d18f3f96d4f429718928, keystore/app.key) and the SR (41bf3ccc4e6339e9892387e4fe90b9c56583658e81, ~/.justitia/sr.key) are funded on BOTH chains - the GEN signs the trigger/pledge/router calls on the shasta side, the SR fires the trigger",
+  "gen_on_shasta": "the GEN account does not exist on the public shasta testnet (api.shasta.trongrid.io) - it is funded on the fork's shasta/dev chain (chainB) instead",
+  "mainnet_shasta": "on the public shasta testnet our key1 (417e5f45... = private key 1) is 1-of-1 but owned by 41c23c466eb5526af53ddc45b24b53141f496036ff, key2/key3 are self-owned with 0 TRX and owner2 (41f1f43b...) is self-owned with 27282 TRX - none of them is funded for our key"
  }
 }

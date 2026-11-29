@@ -15,8 +15,10 @@ from driver import rpc, sel, w, call, ev
 
 TYX5 = "0xf75a371476c5e6822adf2deef66ca473eecc52d2"   # TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy
 TWSBX = "0xe54b5010a1d1a1493000231e238ea69d895fe055"  # TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt
-ERC20 = "0xf0ed76c52918b9381ba66c39f623a2f181c09ac4"  # the migrated token (JT/USDT mock)
-ROUTER = "0x6295ee1b4f6dd65047762f924ecd367c17eabf8f"  # BusyRouter (HorseMonkey)
+PORT = os.environ.get("JUSTITIA_RPC", "http://127.0.0.1:47768").rsplit(":", 1)[-1]
+_A = json.load(open(os.path.expanduser("~/.justitia/addresses-%s.json" % PORT)))
+ERC20 = _A["ERC20"]                                     # the migrated token (JT/USDT mock)
+ROUTER = _A["BusyRouter"]                               # BusyRouter (HorseMonkey)
 JR = "0xbd770416a3345f91e4b34576cb804a576fa48eb1"
 CHILDCHAIN = "0xd3c450e3bf9fc27132c4f6ee6949b4cdf7b94480"
 S2 = "0x5050a4f4b3f9338c3472dcc01a87c76a144b3c9c"
