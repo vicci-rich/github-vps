@@ -235,6 +235,18 @@
    "base58": "TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC",
    "balance": "1.000002 TRX + TRC10 holdings, self-owned 1-of-1"
   },
-  "verified": "2026-11-28 on api.trongrid.io: /wallet/proposalcreate answers 'Witness[<addr>] not exists' for every account we hold (zen, key1, key2/key3 owners, owner2, TNvi, TSAC, TAUV) - a witness proposal can only be created by an SR; /wallet/votewitnessaccount (VoteWitnessContract) answers 'Witness[TYX5] not exists' - a vote can only target an existing witness. So on the real chain the SR/witness route is only reachable from an SR account, and the funds stay behind the 2-of-2 of key1."
+  "verified": "2026-11-28 on api.trongrid.io: /wallet/proposalcreate answers 'Witness[<addr>] not exists' for every account we hold (zen, key1, key2/key3 owners, owner2, TNvi, TSAC, TAUV) - a witness proposal can only be created by an SR; /wallet/votewitnessaccount (VoteWitnessContract) answers 'Witness[TYX5] not exists' - a vote can only target an existing witness. So on the real chain the SR/witness route is only reachable from an SR account, and the funds stay behind the 2-of-2 of key1. The node now names the missing owner explicitly: approved_list=[417e5f45..], current_weight=1/2, still needed 41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0 (TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC).",
+  "canonical_command": "cd tronmail && node cosign.js <owner2PrivateKey>   # bds-tron loop: sign -> getTransactionSignWeight -> stop on ENOUGH_PERMISSION -> broadcast"
+ },
+ "canonical_flow_bds_tron": {
+  "_comment": "bds-tron/src/test/java/stest/tron/wallet - the reference flow this repo mirrors (file -> what it fixes)",
+  "signing": "common/client/utils/TransactionUtils.sign: hash = SHA256(raw_data bytes); every owner appends a 65-byte signature (r||s||v-27) to the SAME transaction. PublicMethedForMutiSign.signTransaction loops over the owner keys and asks the node getTransactionSignWeight after each signature: ENOUGH_PERMISSION -> stop, NOT_ENOUGH_PERMISSION -> next owner; then broadcastTransaction.",
+  "permissions": "mutisign/WalletTestMutiSign001: owner_permission{type:0,threshold:2,keys[m1,owner]} + active_permissions[type:2,threshold:2,operations:'7fff1fc0033e0000...',keys[m1,m2]} - updateAccountPermission is signed by the old owner keys.",
+  "multisig_over_http": "POST /wallet/getsignweight (body = raw_data + signature array) -> {permission, approved_list, current_weight, result.code}; POST /wallet/broadcasttransaction. Verified live on mainnet: our signature lands in approved_list (weight 1 of 2), the node names the missing owner 41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0.",
+  "asset_issue": "dailybuild/assetissue: createAssetIssue(owner,name,totalSupply,trxNum,icoNum,start,end,voteScore,description,url,freeAssetNetLimit,publicFreeAssetNetLimit,frozenAmount,frozenDay) - trxNum is the TRX backing the token (the 'resources' of a TRC10).",
+  "two_pools": "exchangeandtoken/WalletExchange001: createAssetIssue x2 -> transferAsset(token2 -> account1) -> exchangeCreate(token1Id,bal1,token2Id,bal2) -> getExchangeList/getExchange -> injectExchange -> exchangeTransaction; balances asserted on firstTokenBalance/secondTokenBalance.",
+  "witness": "witness/WalletTestWitness001: freezeBalance (voting power) -> voteWitnessAccount(VoteWitnessContract{votes:[{vote_address,vote_count}]}). newaddinterface2/CreateaAndUpdateWitness2Test: createWitness2 (WitnessCreateContract) needs balance >= AccountUpgradeCost. /wallet/proposalcreate answers 'Witness[..] not exists' unless the proposer is an SR.",
+  "events": "onlinestress/ContractEvent001: depositForEventNoIndex / OneIndex / TwoIndex / Cycle + depositForLog variants, read back with getTransactionInfoById.",
+  "account": "newaddinterface2/CreateAccount2Test: createAccount2(owner,newAddress,key)."
  }
 }

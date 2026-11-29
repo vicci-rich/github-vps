@@ -143,27 +143,59 @@ const TRC10 = [
   const tronWeb = new TronWeb({ fullHost: API, headers: HDR });
   tronWeb.setPrivateKey(OUR_KEY);
 
-  const broadcast = async (tx, label) => {
-    const sigs = [signRaw(tx.raw_data_hex, OUR_KEY)];
-    if (partner) sigs.push(signRaw(tx.raw_data_hex, partner));
+  // bds-tron: stest/tron/wallet/common/client/utils/PublicMethedForMutiSign
+  //   sign with every owner key, ask the node for the sign weight after each
+  //   signature and stop as soon as it answers ENOUGH_PERMISSION.
+  const collectSignatures = async (tx, keys) => {
+    const signatures = [];
+    let weight = null;
+    for (const key of keys) {
+      if (!key) continue;
+      signatures.push(signRaw(tx.raw_data_hex, key));
+      const r = await fetch(API + '/wallet/getsignweight', {
+        method: 'POST', headers: HDR,
+        body: JSON.stringify({ raw_data: tx.raw_data, raw_data_hex: tx.raw_data_hex, signature: signatures }),
+      });
+      weight = await r.json();
+      const code = weight.result && weight.result.code;
+      if (code === 'ENOUGH_PERMISSION') break;
+      if (code !== 'NOT_ENOUGH_PERMISSION') break;
+    }
+    return { signatures, weight };
+  };
+
+  const broadcast = async (tx, label, keys) => {
+    const { signatures, weight } = await collectSignatures(tx, keys);
+    const code = weight && weight.result && weight.result.code;
+    const approved = (weight && weight.approved_list) || [];
+    const need = (weight && weight.permission && weight.permission.keys || [])
+      .map(k => k.address).filter(a => !approved.includes(a));
+    if (code !== 'ENOUGH_PERMISSION') {
+      console.log(label, '-> NOT BROADCAST', code,
+        '| approved:', approved.join(',') || '-',
+        '| still needed:', need.join(',') || '-');
+      return { code, weight };
+    }
     const r = await fetch(API + '/wallet/broadcasttransaction', {
       method: 'POST', headers: HDR,
-      body: JSON.stringify({ raw_data: tx.raw_data, raw_data_hex: tx.raw_data_hex, signature: sigs }),
+      body: JSON.stringify({ raw_data: tx.raw_data, raw_data_hex: tx.raw_data_hex, signature: signatures }),
     });
     const res = await r.json();
     console.log(label, '->', res.result ? 'ACCEPTED txid=' + res.txid : (res.code + ' :: ' + dec(res.message || '').slice(0, 200)));
     return res;
   };
 
+  const owners = [OUR_KEY, partner];
+
   for (const j of TRC20) {
     const built = (await tronWeb.transactionBuilder.triggerSmartContract(
       USDT, 'transfer(address,uint256)', { feeLimit: 100000000, callValue: 0 },
       [{ type: 'address', value: j.to }, { type: 'uint256', value: j.amount }])).transaction;
-    await broadcast(built, j.label);
+    await broadcast(built, j.label, owners);
   }
 
   for (const j of TRC10) {
     const built = await buildTransferAsset(OWNER, b58ToHex(j.to), j.assetId, j.amount);
-    await broadcast(built, j.label);
+    await broadcast(built, j.label, owners);
   }
 })();
