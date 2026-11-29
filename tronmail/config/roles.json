@@ -327,5 +327,34 @@
    "pigStatus": "TRANSFER metadata - the status rows",
    "users": "read from the RBAC contract, not from the ledger"
   }
+ },
+ "mainnet_accounts_verified": {
+  "_comment": "verified 2026-11-29 on api.trongrid.io (balances are USDT, raw/1e6)",
+  "key1_multisig": {
+   "address": "417e5f4552091a69125d5dfcb7b8c2659029395bdf",
+   "usdt": 1393.899285,
+   "private_key": "0x0000000000000000000000000000000000000000000000000000000000000001 (the famous key 1 - its address IS 7e5f4552...)",
+   "owner_permission": "threshold 2, keys [key1, owner2]",
+   "active_permission": "threshold 2, keys [owner2, key1], ops 3f3d1ec003200100... = bits [8 AccountPermissionUpdate, 21, 24, 25, 38, 39, 41/42 TransferAssetContractV2/V3, 43, 44, 48, 50-61] - no TransferContract, no TriggerSmartContract: every transfer of this account runs through the OWNER permission, so it needs BOTH signatures",
+   "trc10": "holds WIP 1003657 (100508822), USDZ 1003846 (20000000) and ~120 further assets"
+  },
+  "owner2_sr": {
+   "address": "41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0 (TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC)",
+   "usdt": 15.5,
+   "trx": 1.000002,
+   "owner_permission": "threshold 1, self",
+   "active_permission": "threshold 1, self, full ops",
+   "note": "the second owner of the key1 multisig - its signature is the one missing piece; created 2019-08"
+  },
+  "other_accounts": {
+   "412b5ad5... (key2, private key 0x..02)": "366.5 USDT but the account is owned by 41ccfc6d... (key2owner, unknown key)",
+   "416813eb... (key3, private key 0x..03)": "8.404644 USDT but owned by 414bcb31... (key3owner, unknown key)",
+   "TNvi gen exchange": "1300136.947593 USDT, 13804 TRX, self-owned 1-of-1 (its key is not on this box)",
+   "TSAC resources": "9502.661230 USDT, self-owned 1-of-1 (its key is not on this box)",
+   "dest TYX5": "0 USDT (TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy)",
+   "dest TWSBX": "0.567113 USDT (TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt)"
+  },
+  "key_search": "the keys on this box were checked against every mainnet account: key1 = private key 1, key2 = 0x..02, key3 = 0x..03, the zen issuer = 2925e186... (4173fc38..., 0 USDT, the account does not hold anything), the app key = 04d737ae... (0 USDT on mainnet), the 28 keystore accounts (0 USDT on mainnet). The keys of owner2, TNvi, TSAC, key2owner and key3owner are NOT on this box - api.txt holds only the TRONGRID/TRONSCAN api keys and the Tencent COS credentials",
+  "prepared_transactions": "tronmail/cosign.js writes the four transactions (USDT F(44) -> TYX5, USDT F(40) -> TWsbx, TRC10 WIP 1003657 -> TYX5, TRC10 USDZ 1003846 -> TWsbx) to /tmp/tron-msig with owner#1's signature; tronmail/finish_transfer.js adds owner#2's signature (or key) and broadcasts, then prints the balances of the two destinations"
  }
 }

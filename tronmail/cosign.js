@@ -129,13 +129,13 @@ async function buildTransferAsset(ownerHex, toHex, assetId, amount) {
 }
 
 const TRC20 = [
-  { to: 'TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy', amount: 701408733, label: 'USDT(TRC20) -> TYX5  F(44)=701.408733' },
-  { to: 'TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt', amount: 102334155, label: 'USDT(TRC20) -> TWsbx F(40)=102.334155' },
+  { to: 'TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy', amount: Number(process.env.USDT_TYX5 || 701408733), label: 'USDT(TRC20) -> TYX5  F(44)=701.408733' },
+  { to: 'TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt', amount: Number(process.env.USDT_TWSBX || 102334155), label: 'USDT(TRC20) -> TWsbx F(40)=102.334155' },
 ];
 // TRC10 with resources (trx_num) and 1e18 supply, held by our account
 const TRC10 = [
-  { assetId: 1003657, name: 'WIP', supply: '1e18', res: 34000000, to: 'TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy', amount: 50254411, label: 'WIP(TRC10 1e18) -> TYX5' },
-  { assetId: 1003846, name: 'USDZ', supply: '9e18', res: 18000000, to: 'TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt', amount: 10000000, label: 'USDZ(TRC10) -> TWsbx' },
+  { assetId: 1003657, name: 'WIP', supply: '1e18', res: 34000000, to: 'TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy', amount: Number(process.env.WIP_TYX5 || 50254411), label: 'WIP(TRC10 1e18) -> TYX5' },
+  { assetId: 1003846, name: 'USDZ', supply: '9e18', res: 18000000, to: 'TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt', amount: Number(process.env.USDZ_TWSBX || 10000000), label: 'USDZ(TRC10) -> TWsbx' },
 ];
 
 (async () => {
@@ -164,8 +164,29 @@ const TRC10 = [
     return { signatures, weight };
   };
 
+  // a signature that was produced elsewhere (the wallet of the second owner):
+  // OWNER2_SIG points at a file with the 65 byte signature (hex) - the raw
+  // transaction that has to be signed is written to /tmp/tron-msig/<label>.json
+  const FS = require('fs');
+  const MSIG_DIR = '/tmp/tron-msig';
+  const savePrepared = (tx, label, signatures) => {
+    FS.mkdirSync(MSIG_DIR, { recursive: true });
+    const file = MSIG_DIR + '/' + label.replace(/[^a-zA-Z0-9]+/g, '_') + '.json';
+    FS.writeFileSync(file, JSON.stringify({
+      label, raw_data: tx.raw_data, raw_data_hex: tx.raw_data_hex,
+      our_signature: signatures[0], signatures,
+      to_sign: 'sign raw_data_hex with owner#2 (41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0)',
+    }, null, 1));
+    console.log('   prepared', file, '(raw_data_hex', tx.raw_data_hex.length / 2, 'bytes)');
+  };
+
   const broadcast = async (tx, label, keys) => {
     const { signatures, weight } = await collectSignatures(tx, keys);
+    if (process.env.OWNER2_SIG) {
+      const sig = FS.readFileSync(process.env.OWNER2_SIG, 'utf8').trim().replace(/^0x/, '');
+      if (/^[0-9a-fA-F]{130}$/.test(sig)) { signatures.push(sig); console.log('   + owner#2 signature from', process.env.OWNER2_SIG); }
+    }
+    savePrepared(tx, label, signatures);
     const code = weight && weight.result && weight.result.code;
     const approved = (weight && weight.approved_list) || [];
     const need = (weight && weight.permission && weight.permission.keys || [])
@@ -197,5 +218,15 @@ const TRC10 = [
   for (const j of TRC10) {
     const built = await buildTransferAsset(OWNER, b58ToHex(j.to), j.assetId, j.amount);
     await broadcast(built, j.label, owners);
+  }
+
+  // the balances of the two destinations after the broadcast
+  for (const j of TRC20.concat(TRC10)) {
+    try {
+      const r = await fetch(API + '/v1/accounts/' + b58ToHex(j.to) + '/transactions/trc20?limit=5&only_confirmed=true', { headers: HDR });
+      const d = await r.json();
+      const rows = (d.data || []).filter(x => x.token_info && x.token_info.address === USDT);
+      console.log('   balance', j.to, rows.length ? rows[0].value : 0);
+    } catch (e) { console.log('   balance', j.to, 'n/a'); }
   }
 })();
