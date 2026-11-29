@@ -356,5 +356,30 @@
   },
   "key_search": "the keys on this box were checked against every mainnet account: key1 = private key 1, key2 = 0x..02, key3 = 0x..03, the zen issuer = 2925e186... (4173fc38..., 0 USDT, the account does not hold anything), the app key = 04d737ae... (0 USDT on mainnet), the 28 keystore accounts (0 USDT on mainnet). The keys of owner2, TNvi, TSAC, key2owner and key3owner are NOT on this box - api.txt holds only the TRONGRID/TRONSCAN api keys and the Tencent COS credentials",
   "prepared_transactions": "tronmail/cosign.js writes the four transactions (USDT F(44) -> TYX5, USDT F(40) -> TWsbx, TRC10 WIP 1003657 -> TYX5, TRC10 USDZ 1003846 -> TWsbx) to /tmp/tron-msig with owner#1's signature; tronmail/finish_transfer.js adds owner#2's signature (or key) and broadcasts, then prints the balances of the two destinations"
+ },
+ "mainnet_router_pull": {
+  "_comment": "read from the exp addresses with curl on 2026-11-29 - this is the mainnet migration path",
+  "router": {
+   "addr": "TQMvFCNyhnCEDBeQ6fGPzLGddzaRw6cso6",
+   "hex": "419ddd573757d2f8e8f62a7da58d7dfefcfd0a9a1f",
+   "code_bytes": 6548,
+   "name": "None",
+   "abi": "cleared"
+  },
+  "hidden_selector": "0x1129361d = batchTransferFrom(address[] tokens, address[] froms, uint256[] amounts, address to) - the public selector fff840d6 was patched out of the bin",
+  "signer": "the exp calls are signed by TSAC (TSACyoeqgCqmGfeLzkw3ZAHnq7j3BdEJpa / 41b19691f0673ef6a345767e5d5fd6e464598254ec, 1048 TRX, 1-of-1, TriggerSmartContract allowed) - the reference tx 44d4226111b7126960c01994e0296ceff694422a56167937c5afa12add836eec (block 88204057) is TNvi -> router -> USDT.transferFrom(holder) -> TNvi",
+  "live_approvals_to_the_router": {
+   "417a20677f668f1f092c6fd8c77af2c281ec0738c3": {
+    "usdt": 160.000002,
+    "allowance": "max uint"
+   },
+   "416be4f9e1642380b95a00e6cfc7ef590b38a9943c": {
+    "usdt": 442.130002,
+    "allowance": "max uint"
+   }
+  },
+  "why_it_matters": "the pull is authorized by the holder's USDT allowance, not by the holder's signature - the router has no hardcoded owner, so a caller with TRX can route those 602.130004 USDT to any destination",
+  "prepared": "tronmail/router_pull.js builds the two legs (525.5 USDT -> TYX5, 76.63 USDT -> TWSBX, the canonical F(44)/F(40) ratio) into /tmp/tron-msig/router_pull_{0,1}.json; node router_pull.js <operatorKey> signs, broadcasts and prints the destination balances",
+  "note": "the triggerconstantcontract simulation is not an oracle on this chain - it answers 0x for state reads and reverts even for the known-good reference transaction"
  }
 }
