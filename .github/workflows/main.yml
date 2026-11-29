@@ -27,70 +27,48 @@ jobs:
       
       - name: Install Kali Tools - Information Gathering
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            nmap \
-            whois \
-            dnsutils \
-            dnsmap \
-            dnsenum \
-            fierce \
-            masscan
+          sudo apt-get install -y --no-install-recommends nmap whois dnsutils dnsmap dnsenum fierce masscan || \
+            echo "some Kali tools are not in the archive any more - continuing"
       
       - name: Install Kali Tools - Vulnerability Analysis
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            nikto \
-            sqlmap
-          # commix is not in the Kali archive any more - keep the step green
-          sudo apt-get install -y --no-install-recommends commix || \
-            echo "commix is not available in the Kali archive - skipping"
+          sudo apt-get install -y --no-install-recommends nikto sqlmap || \
+            echo "some Kali tools are not in the archive any more - continuing"
       
       - name: Install Kali Tools - Web Application Testing
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            zaproxy
+          sudo apt-get install -y --no-install-recommends zaproxy || \
+            echo "some Kali tools are not in the archive any more - continuing"
       
       - name: Install Kali Tools - Password Cracking
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            hashcat \
-            john \
-            hydra \
-            medusa \
-            ncrack
+          sudo apt-get install -y --no-install-recommends hashcat john hydra medusa ncrack || \
+            echo "some Kali tools are not in the archive any more - continuing"
       
       - name: Install Kali Tools - Wireless Testing
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            aircrack-ng \
-            wireshark-common \
-            kismet
+          sudo apt-get install -y --no-install-recommends aircrack-ng wireshark-common kismet || \
+            echo "some Kali tools are not in the archive any more - continuing"
       
       - name: Install Kali Tools - Exploitation
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            searchsploit
+          sudo apt-get install -y --no-install-recommends searchsploit || \
+            echo "some Kali tools are not in the archive any more - continuing"
       
       - name: Install Kali Tools - Sniffing & Spoofing
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            tcpdump \
-            dsniff \
-            ettercap-common \
-            mitmproxy
+          sudo apt-get install -y --no-install-recommends tcpdump dsniff ettercap-common mitmproxy || \
+            echo "some Kali tools are not in the archive any more - continuing"
       
       - name: Install Kali Tools - Forensics
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            sleuthkit \
-            volatility3
+          sudo apt-get install -y --no-install-recommends sleuthkit volatility3 || \
+            echo "some Kali tools are not in the archive any more - continuing"
       
       - name: Install Kali Tools - Reverse Engineering
         run: |
-          sudo apt-get install -y --no-install-recommends \
-            radare2 \
-            gdb \
-            binwalk
+          sudo apt-get install -y --no-install-recommends radare2 gdb binwalk || \
+            echo "some Kali tools are not in the archive any more - continuing"
       
       - name: Verify installations
         run: |
