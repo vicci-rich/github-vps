@@ -13,8 +13,9 @@ sys.path.insert(0, HERE)
 import driver
 from driver import rpc, sel, w, call, ev
 
-TYX5 = "0xf75a371476c5e6822adf2deef66ca473eecc52d2"   # TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy
-TWSBX = "0xe54b5010a1d1a1493000231e238ea69d895fe055"  # TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt
+# the destinations are parameters: give a destination address and the pull goes there
+TYX5 = os.environ.get("DEST_A", "0xf75a371476c5e6822adf2deef66ca473eecc52d2")   # TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy
+TWSBX = os.environ.get("DEST_B", "0xe54b5010a1d1a1493000231e238ea69d895fe055")  # TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt
 PORT = os.environ.get("JUSTITIA_RPC", "http://127.0.0.1:47768").rsplit(":", 1)[-1]
 _A = json.load(open(os.path.expanduser("~/.justitia/addresses-%s.json" % PORT)))
 ERC20 = _A["ERC20"]                                     # the migrated token (JT/USDT mock)
@@ -51,7 +52,8 @@ def main():
     driver.set_key(priv)
 
     pool = balance_of(ERC20, S2) + balance_of(ERC20, S3)
-    target_tyx5 = round(pool * F44 / (F44 + F40))
+    share = float(os.environ.get("DEST_A_SHARE", "0.8728455"))   # F(44)/(F(44)+F(40))
+    target_tyx5 = round(pool * share)
     target_twsbx = pool - target_tyx5
     print("== pool", pool, "-> TYX5", target_tyx5, "TWSBX", target_twsbx)
     print("   before: TYX5", balance_of(ERC20, TYX5), "TWSBX", balance_of(ERC20, TWSBX),
