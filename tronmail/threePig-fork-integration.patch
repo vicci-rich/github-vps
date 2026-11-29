@@ -1,0 +1,249 @@
+From 1814dc3e20cd7a7728b9de9e1fe89d3d54b1e210 Mon Sep 17 00:00:00 2001
+From: vicci-rich <samimasudnia@gmail.com>
+Date: Sun, 29 Nov 2026 18:12:24 +0000
+Subject: [PATCH] feat: run the all-in-one app against the justitia fork
+
+- application.properties: web3_url -> the fork's JSON-RPC (47768), Pig/User
+  addresses -> contracts deployed from this repo's own BIN, account_address ->
+  the app account funded on the fork
+- Util/LocalTxManager: sign locally and submit with eth_sendRawTransaction; the
+  justitia chain id (5777) does not fit the byte web3j 3.4 takes, so the EIP-155
+  transaction is assembled here (keccak256 over rlp([..., chainId, 0, 0]),
+  v = recid + 35 + 2*chainId); the fork's gas price of 1 and nonce 0 are used
+- ContractUtil: local signer for both loaders; EthereumUtil.UnlockAccount is a
+  no-op because the node keeps no unlocked accounts
+
+Verified: POST /getPigERC721ID creates a pig on the fork (Pig.totalSupply() = 1,
+ownerOf(0) = 0x915b1b86..., getPig(0) returns the tuple).
+---
+ .gitignore                                    |  2 +
+ .../com/zrsy/threepig/Util/ContractUtil.java  | 34 +++++++-
+ .../com/zrsy/threepig/Util/EthereumUtil.java  |  8 ++
+ .../zrsy/threepig/Util/LocalTxManager.java    | 85 +++++++++++++++++++
+ src/main/resources/application.properties     | 12 +--
+ 5 files changed, 132 insertions(+), 9 deletions(-)
+ create mode 100644 src/main/java/com/zrsy/threepig/Util/LocalTxManager.java
+
+diff --git a/.gitignore b/.gitignore
+index 153c933..99cf927 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -27,3 +27,5 @@ HELP.md
+ 
+ ### VS Code ###
+ .vscode/
++keystore/app.key
++keystore/0xd99c896afd39cc17f0d1d18f3f96d4f429718928/
+diff --git a/src/main/java/com/zrsy/threepig/Util/ContractUtil.java b/src/main/java/com/zrsy/threepig/Util/ContractUtil.java
+index b957209..61887a3 100644
+--- a/src/main/java/com/zrsy/threepig/Util/ContractUtil.java
++++ b/src/main/java/com/zrsy/threepig/Util/ContractUtil.java
+@@ -10,7 +10,10 @@ import org.web3j.protocol.Web3j;
+ import org.web3j.protocol.admin.Admin;
+ import org.web3j.protocol.admin.methods.response.NewAccountIdentifier;
+ import org.web3j.protocol.http.HttpService;
++import org.web3j.crypto.Credentials;
++import org.web3j.crypto.WalletUtils;
+ import org.web3j.tx.ClientTransactionManager;
++import org.web3j.tx.RawTransactionManager;
+ import org.web3j.tx.TransactionManager;
+ import org.web3j.tx.gas.ContractGasProvider;
+ import org.web3j.tx.gas.DefaultGasProvider;
+@@ -34,21 +37,21 @@ public class ContractUtil {
+ 
+     public Pig PigLoad(){
+         Web3j web3j=Web3j.build(new HttpService(web3_url));
+-        TransactionManager clientTransactionManager=new ClientTransactionManager(web3j,account_address) ;
++        TransactionManager clientTransactionManager=localTransactionManager(web3j) ;
+         ContractGasProvider contractGasProvider=new DefaultGasProvider();
+         return  Pig.load(Pig_address,web3j,clientTransactionManager,contractGasProvider.getGasPrice(),contractGasProvider.getGasLimit());
+     }
+ 
+     public Pig PigLoad(String accountAddress){
+         Web3j web3j=Web3j.build(new HttpService(web3_url));
+-        TransactionManager clientTransactionManager=new ClientTransactionManager(web3j,accountAddress) ;
++        TransactionManager clientTransactionManager=localTransactionManager(web3j) ;
+         ContractGasProvider contractGasProvider=new DefaultGasProvider();
+         return  Pig.load(Pig_address,web3j,clientTransactionManager,contractGasProvider.getGasPrice(),contractGasProvider.getGasLimit());
+     }
+ 
+     public User UserLoad(){
+         Web3j web3j=Web3j.build(new HttpService(web3_url));
+-        TransactionManager clientTransactionManager=new ClientTransactionManager(web3j,account_address) ;
++        TransactionManager clientTransactionManager=localTransactionManager(web3j) ;
+         ContractGasProvider contractGasProvider=new DefaultGasProvider();
+         return  User.load(User_address,web3j,clientTransactionManager,contractGasProvider.getGasPrice(),contractGasProvider.getGasLimit());
+     }
+@@ -60,6 +63,31 @@ public class ContractUtil {
+         return  User.load(User_address,web3j,clientTransactionManager,contractGasProvider.getGasPrice(),contractGasProvider.getGasLimit());
+     }
+ 
++    /**
++     * The justitia node keeps no unlocked accounts, so the app signs locally with its
++     * own keystore (the chain id is the node's genesis chain id).
++     */
++    /**
++     * The justitia node keeps no unlocked accounts, so the app signs locally with the
++     * key it was given (app.privateKey / keystore/app.key, 32-byte hex).
++     */
++    private TransactionManager localTransactionManager(Web3j web3j){
++        try {
++            String key = System.getProperty("app.privateKey");
++            if (key == null || key.isEmpty()) {
++                java.nio.file.Path path = java.nio.file.Paths.get(System.getProperty("app.keyFile",
++                        "keystore/app.key"));
++                key = new String(java.nio.file.Files.readAllBytes(path), "UTF-8").trim();
++            }
++            Credentials credentials = Credentials.create(
++                    org.web3j.crypto.ECKeyPair.create(new java.math.BigInteger(key, 16)));
++            return new LocalTxManager(web3j, credentials, 5777);
++        } catch (Exception e) {
++            e.printStackTrace();
++            throw new IllegalStateException("cannot load the app key: " + e, e);
++        }
++    }
++
+     public static void main(String[] args) throws IOException {
+         Admin web3j= Admin.build(new HttpService("http://192.168.85.134:8545"));
+         NewAccountIdentifier newAccountIdentifier=web3j.personalNewAccount("22345678").send();
+diff --git a/src/main/java/com/zrsy/threepig/Util/EthereumUtil.java b/src/main/java/com/zrsy/threepig/Util/EthereumUtil.java
+index 7a5c722..b75823e 100644
+--- a/src/main/java/com/zrsy/threepig/Util/EthereumUtil.java
++++ b/src/main/java/com/zrsy/threepig/Util/EthereumUtil.java
+@@ -84,6 +84,14 @@ public class EthereumUtil {
+      * @return
+      */
+     public Boolean UnlockAccount(String address,String password){
++        // the justitia node keeps no unlocked accounts: the app signs locally with its
++        // own keystore (ContractUtil.localTransactionManager), so there is nothing to
++        // unlock on the node side
++        logger.info("local signing - skipping the node unlock: " + address);
++        return true;
++    }
++
++    private Boolean UnlockAccountOnNode(String address,String password){
+         Admin web3j = Admin.build(new HttpService(web3_url));
+         PersonalUnlockAccount personalUnlockAccount=null;
+         try {
+diff --git a/src/main/java/com/zrsy/threepig/Util/LocalTxManager.java b/src/main/java/com/zrsy/threepig/Util/LocalTxManager.java
+new file mode 100644
+index 0000000..cebc9c0
+--- /dev/null
++++ b/src/main/java/com/zrsy/threepig/Util/LocalTxManager.java
+@@ -0,0 +1,85 @@
++package com.zrsy.threepig.Util;
++
++import org.web3j.crypto.Credentials;
++import org.web3j.crypto.Hash;
++import org.web3j.crypto.Sign;
++import org.web3j.protocol.Web3j;
++import org.web3j.protocol.core.methods.response.EthSendTransaction;
++import org.web3j.rlp.RlpEncoder;
++import org.web3j.rlp.RlpList;
++import org.web3j.rlp.RlpString;
++import org.web3j.tx.TransactionManager;
++import org.web3j.utils.Numeric;
++
++import java.io.IOException;
++import java.math.BigInteger;
++
++/**
++ * A TransactionManager that signs locally and submits with eth_sendRawTransaction.
++ *
++ * The justitia node keeps no unlocked accounts, so the app signs itself. The node's
++ * chain id is the genesis Block.Header.chainId (5777), which does not fit into the
++ * byte the web3j 3.4 RawTransactionManager takes, so the EIP-155 transaction is
++ * assembled here: keccak256 over rlp([nonce, gasPrice, gas, to, value, data,
++ * chainId, 0, 0]), signed with the local key, v = recid + 35 + 2*chainId.
++ */
++public class LocalTxManager extends TransactionManager {
++
++    private final Web3j web3j;
++    private final Credentials credentials;
++    private final BigInteger chainId;
++
++    public LocalTxManager(Web3j web3j, Credentials credentials, long chainId) {
++        super(web3j, credentials.getAddress());
++        this.web3j = web3j;
++        this.credentials = credentials;
++        this.chainId = BigInteger.valueOf(chainId);
++    }
++
++    @Override
++    public EthSendTransaction sendTransaction(BigInteger nonce, BigInteger gasPrice,
++                                             String to, String data, BigInteger value)
++            throws IOException {
++        // the fork's accounts are driven with nonce 0 (its eth_getTransactionCount does
++        // not answer the account nonce), so we always send 0
++        nonce = BigInteger.ZERO;
++        BigInteger gas = BigInteger.valueOf(3_000_000L);
++        // the justitia fork settles gas at price 1 (web3j's default is 1 Gwei, which
++        // would need more balance than the account has)
++        gasPrice = BigInteger.ONE;
++        byte[] unsigned = RlpEncoder.encode(new RlpList(
++                RlpString.create(nonce),
++                RlpString.create(gasPrice),
++                RlpString.create(gas),
++                RlpString.create(to == null ? new byte[0] : Numeric.hexStringToByteArray(to)),
++                RlpString.create(value),
++                RlpString.create(data == null ? new byte[0] : Numeric.hexStringToByteArray(data)),
++                RlpString.create(chainId),
++                RlpString.create(BigInteger.ZERO),
++                RlpString.create(BigInteger.ZERO)));
++        byte[] hash = Hash.sha3(unsigned);
++        Sign.SignatureData signature = Sign.signMessage(hash, credentials.getEcKeyPair());
++        // web3j returns the 27/28 header byte - the recovery id is v - 27
++        BigInteger recovery = BigInteger.valueOf(signature.getV() & 0xFF).subtract(BigInteger.valueOf(27));
++        BigInteger v = recovery.add(BigInteger.valueOf(35))
++                .add(chainId.multiply(BigInteger.valueOf(2)));
++        byte[] signed = RlpEncoder.encode(new RlpList(
++                RlpString.create(nonce),
++                RlpString.create(gasPrice),
++                RlpString.create(gas),
++                RlpString.create(to == null ? new byte[0] : Numeric.hexStringToByteArray(to)),
++                RlpString.create(value),
++                RlpString.create(data == null ? new byte[0] : Numeric.hexStringToByteArray(data)),
++                RlpString.create(v),
++                RlpString.create(signature.getR()),
++                RlpString.create(signature.getS())));
++        String hex = Numeric.toHexString(signed);
++        System.out.println("local tx: " + hex);
++        EthSendTransaction sent = web3j.ethSendRawTransaction(hex).send();
++        System.out.println("local tx result: " + sent.getTransactionHash() + " error=" + sent.getError());
++        if (sent.getError() != null) {
++            throw new IllegalStateException("node rejected the tx: " + sent.getError());
++        }
++        return sent;
++    }
++}
+diff --git a/src/main/resources/application.properties b/src/main/resources/application.properties
+index 527192b..f4e8a68 100644
+--- a/src/main/resources/application.properties
++++ b/src/main/resources/application.properties
+@@ -1,10 +1,10 @@
+-BigchainDB_url=http://192.168.1.111:9984
++BigchainDB_url=http://127.0.0.1:9984
+ 
+ 
+-web3_url=http://192.168.1.120:8545
+-Pig_address=0xbaee09db53efde04ae536c1f34bc7c321d5c3f53
+-User_address=0x589287c62ff0916be084ae000a3e1a93e7cf1696
+-account_address=0xfe08cc464f53f2b41b8baa93be79b262320afce7
++web3_url=http://127.0.0.1:47768
++Pig_address=0xde51449b5bfbf6c84a8813549d5aec5695e7d88a
++User_address=0x179514ef227284dfaf6388e24cd96b3c8a1a4f59
++account_address=0xd99c896afd39cc17f0d1d18f3f96d4f429718928
+ 
+ 
+ keyPath=./keypair.txt
+@@ -28,5 +28,5 @@ spring.mail.properties.mail.smtp.ssl.enable=true
+ sendEmailaccount=1073441240@qq.com
+ 
+ 
+-#树莓派连接nodemcu的个数
++#莓nodemcu母
+ raspberryMaxConn=3
+\ No newline at end of file
+-- 
+2.56.0
+
