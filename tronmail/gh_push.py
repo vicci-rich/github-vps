@@ -15,11 +15,13 @@ MESSAGE = os.environ.get("GH_PUSH_MESSAGE", "feat: run the all-in-one app agains
 def gh(args, stdin=None):
     cmd = ["gh", "api"] + args
     if stdin is not None:
+        # gh api reads the body from --input (- = stdin), not from the plain stdin
+        cmd = cmd + ["--input", "-"]
         p = subprocess.run(cmd, input=stdin, capture_output=True, text=True)
     else:
         p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
-        raise RuntimeError("gh api %s failed: %s" % (args[0], p.stderr.strip()[:300]))
+        raise RuntimeError("gh api %s failed: %s | %s" % (args[0], p.stderr.strip()[:300], p.stdout.strip()[:300]))
     out = p.stdout.strip()
     return json.loads(out) if out else None
 

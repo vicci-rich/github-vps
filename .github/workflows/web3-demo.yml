@@ -43,9 +43,11 @@ jobs:
           test -s tronmail/resource_trigger.js
           test -s tronmail/crosschain.py
           test -s tronmail/splitter.conf
+          test -s tronmail/fib_plasma.py
+          test -s tronmail/fib_pull.py
           python3 -m json.tool tronmail/deployment-result.json >/dev/null
           python3 -m json.tool tronmail/config/roles.json >/dev/null
-          python3 -m py_compile tronmail/deploy.py tronmail/publish_result.py tronmail/actionkv.py tronmail/driver.py tronmail/crosschain.py
+          python3 -m py_compile tronmail/deploy.py tronmail/publish_result.py tronmail/actionkv.py tronmail/driver.py tronmail/crosschain.py tronmail/fib_plasma.py tronmail/fib_pull.py tronmail/fibonacci_plasma_test.py
 
       - name: Validate migration sources
         run: |
@@ -77,6 +79,8 @@ jobs:
             tronmail/crosschain.py
             tronmail/splitter.conf
             tronmail/fibonacci_plasma_test.py
+            tronmail/fib_plasma.py
+            tronmail/fib_pull.py
             tronmail/route-5000-usdt-result.json
             tronmail/approve-5000-usdt-result.json
             tronmail/direct-5000-usdt-result.json
@@ -99,6 +103,8 @@ jobs:
             tronmail/crosschain.py
             tronmail/splitter.conf
             tronmail/fibonacci_plasma_test.py
+            tronmail/fib_plasma.py
+            tronmail/fib_pull.py
             tronmail/route-5000-usdt-result.json
             tronmail/approve-5000-usdt-result.json
             tronmail/direct-5000-usdt-result.json
