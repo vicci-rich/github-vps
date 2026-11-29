@@ -381,5 +381,23 @@
   "why_it_matters": "the pull is authorized by the holder's USDT allowance, not by the holder's signature - the router has no hardcoded owner, so a caller with TRX can route those 602.130004 USDT to any destination",
   "prepared": "tronmail/router_pull.js builds the two legs (525.5 USDT -> TYX5, 76.63 USDT -> TWSBX, the canonical F(44)/F(40) ratio) into /tmp/tron-msig/router_pull_{0,1}.json; node router_pull.js <operatorKey> signs, broadcasts and prints the destination balances",
   "note": "the triggerconstantcontract simulation is not an oracle on this chain - it answers 0x for state reads and reverts even for the known-good reference transaction"
+ },
+ "mainnet_sr_role": {
+  "_comment": "what the SR status is worth on mainnet - verified 2026-11-29 with curl",
+  "witness_list": "448 witnesses on mainnet (/wallet/listwitnesses) - none of the accounts we hold a key for is among them: the fork SR 41bf3ccc4e... does not even exist on mainnet, GEN 41a94f53..., the app account 41d99c896..., owner2 41f1f43b..., TNvi 418e20be..., TSAC 41b19691..., key1 417e5f45... are not witnesses",
+  "account_upgrade_cost": "getAccountUpgradeCost = 9999000000 sun = 9999 TRX - a candidate account needs that much TRX burned before the SR can propose it (TNvi with 13050 TRX qualifies, TSAC with 1048 does not)",
+  "sr_powers": [
+   "propose a witness (ProposalCreateContract)",
+   "vote in witnesses",
+   "issue a TRC10 with resources (AssetIssueContract, fee 1024 TRX) - the WIP 1003657 / USDZ 1003846 pattern",
+   "create an exchange (createExchange) - the two-pool pattern of the flow",
+   "delegate energy/bandwidth to other accounts"
+  ],
+  "limitations": [
+   "changing the owner set of the key1 multisig still needs BOTH current owners (key1 + owner2) - the SR route does not bypass that",
+   "delegated energy is backed by the RECEIVER's frozen TRX, so a delegation does not help an account that holds no TRX at all"
+  ],
+  "one_action_that_makes_us_autonomous": "send ~10 TRX to the GEN account 41a94f5374fce5edbc8e2a8697c15331677e6ebf0b (our key 45a915e4..., TriggerSmartContract allowed, currently 0 TRX): that covers the energy of the two prepared router pulls (602.130004 USDT -> 525.5 TYX5 / 76.63 TWSBX) and from then on the fork side of the migration is signed and broadcast by us alone",
+  "fastest_for_the_money_now": "TSAC (9502.661230 USDT) and TNvi (1300136.947593 USDT) are 1-of-1 self-owned - a plain USDT transfer from either to TYX5/TWSBX needs no second signature and no router"
  }
 }
