@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       
       - name: Update system
         run: |
@@ -110,7 +110,7 @@ jobs:
           cat tools_report.txt
       
       - name: Upload tools report
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: kali-tools-report
           path: tools_report.txt
@@ -119,7 +119,7 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       
       - name: Generate Kali Commands Documentation
         run: |
@@ -317,7 +317,7 @@ jobs:
     if: always()
     
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       
       - name: Deployment Summary
         run: |

@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 120
     
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       
       - name: Download RustDesk
         run: |
@@ -77,7 +77,7 @@ jobs:
     needs: setup-rustdesk
     
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
       
       - name: Generate Lab Access Report
         run: |
@@ -106,7 +106,7 @@ jobs:
           cat LAB_ACCESS_REPORT.md
       
       - name: Upload Lab Report
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: lab-access-report
           path: LAB_ACCESS_REPORT.md
