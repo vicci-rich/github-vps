@@ -96,6 +96,27 @@ function readActionInput() {
   }
 }
 
+// The action workflow adds the USDT object into the transaction object that is PUT
+// (bds/splitter/eos/schema.json): trx is a oneOf of a string or an object, and the
+// object carries the USDT entry
+//   {"key":"USDT","value":{"contract":..,"amount":..,"from":..,"to":..,"token_id":31}}
+function addUsdtObject(payload, usdt) {
+  const object = payload && typeof payload.trx === 'object' && payload.trx !== null ? payload.trx : {};
+  const entry = {
+    key: 'USDT',
+    value: {
+      contract: usdt.contract,
+      amount: usdt.amount,
+      from: usdt.from,
+      to: usdt.to,
+      token_id: usdt.token_id,
+    },
+  };
+  object.USDT = entry;
+  payload.trx = object;
+  return entry;
+}
+
 async function main() {
   const network = process.argv[2] === 'shasta' ? 'shasta' : 'mainnet';
   const fullHost = network === 'shasta' ? SHASTA : MAINNET;
@@ -115,6 +136,15 @@ async function main() {
   const amount = BigInt(amountRaw);
 
   const tronWeb = new TronWeb({ fullHost });
+  // add the USDT object into the transaction object that is PUT (the trx oneOf)
+  const object = payload || {};
+  const usdtEntry = addUsdtObject(object, {
+    contract: usdt,
+    amount: amount.toString(),
+    from: source,
+    to: destination,
+    token_id: 31,                     // TriggerSmartContract - the TRC20 call type
+  });
   const parameter = encodeBatch([usdt], [source], [amount], destination);
   const ownerAddress = TronWeb.address.toHex(source);
   const contractAddress = TronWeb.address.toHex(router);
@@ -146,7 +176,8 @@ async function main() {
     source,
     destination,
     amount: amount.toString(),
-    trx,
+    trx: object.trx,          // the PUT object with the USDT entry added
+    usdt_object: usdtEntry,
     raw_data_hex: tx.raw_data_hex,
   };
 

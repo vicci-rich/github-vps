@@ -1,23 +1,28 @@
 #!/usr/bin/env python3
-"""Minimal stand-in for the legacy BigChainDB HTTP API that the threePig app uses.
+"""Stand-in for the legacy BigChainDB HTTP API that the threePig all-in-one app uses.
 
-The all-in-one app (threePig-justitia) talks to BigChainDB over HTTP:
-  POST /api/v1/assets                                  -> create an asset
-  GET  /api/v1/transactions/?asset_id=..&operation=..  -> the transfer tx of an asset
-  GET  /api/v1/assets?...                              -> look an asset up by key
-This serves those three shapes and keeps the assets in memory, so the app can run
-against the justitia fork without the legacy MongoDB/Tendermint stack.
+The app's data layer is BigChainDB itself: BDQL turns the CREATE transactions into
+tables (the asset data carries the table name and the row fields), so the app needs
+only these endpoints:
+
+  POST /api/v1/assets                     create an asset (a row)
+  GET  /api/v1/assets?search=<text>        look rows up (the driver's AssetsApi)
+  GET  /api/v1/outputs?public_key=<pk>    the rows of a table (by owner)
+  GET  /api/v1/transactions/<id>          a transaction (CREATE / TRANSFER)
+  GET  /api/v1/transactions/?asset_id=..  the transfers of an asset
+  GET  /api/v1/                           the node list (driver discovery)
 """
-import hashlib, json, re
+import hashlib, json, os, uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
-ASSETS = {}        # id -> asset
-TRANSFERS = {}     # asset id -> [tx, ...]
+ASSETS = {}        # asset id -> asset payload
+TXS = {}           # tx id -> transaction
+OUTPUTS = []       # output records
 
 
-def _tx_id(asset_id, op="TRANSFER"):
-    return hashlib.sha256((asset_id + op).encode()).hexdigest()
+def _tx_id(seed):
+    return hashlib.sha256(seed.encode()).hexdigest()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -32,6 +37,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    # ------------------------------------------------------------------ POST
     def do_POST(self):
         parsed = urlparse(self.path)
         length = int(self.headers.get("Content-Length") or 0)
@@ -40,46 +46,123 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(raw or b"{}")
         except Exception:
             payload = {}
-        if parsed.path.endswith("/assets"):
-            asset_id = _tx_id(json.dumps(payload, sort_keys=True), "CREATE")
-            ASSETS[asset_id] = payload
-            TRANSFERS.setdefault(asset_id, []).append(
-                {"id": _tx_id(asset_id, "CREATE"), "operation": "CREATE", "status": "COMMITTED"})
-            TRANSFERS[asset_id].append(
-                {"id": _tx_id(asset_id, "TRANSFER"), "operation": "TRANSFER", "status": "COMMITTED"})
-            return self._send({"id": asset_id, "status": 200, "asset": {"id": asset_id}})
-        return self._send({"status": 404, "detail": "not found"}, 404)
+        if parsed.path.endswith("/transactions"):
+            # the driver creates the TRANSFER tx that carries the row's metadata
+            tx_id = _tx_id(json.dumps(payload, sort_keys=True) + uuid.uuid4().hex)
+            tx = {
+                "id": tx_id,
+                "operation": payload.get("operation") or '"TRANSFER"',
+                "asset": payload.get("asset") or {},
+                "inputs": payload.get("inputs") or [],
+                "outputs": payload.get("outputs") or [],
+                "metadata": payload.get("metadata"),
+                "version": payload.get("version") or "2.0",
+            }
+            TXS[tx_id] = tx
+            for out in tx["outputs"]:
+                OUTPUTS.append({"transaction_id": tx_id,
+                                 "public_keys": out.get("public_keys") or [],
+                                 "asset_id": (tx.get("asset") or {}).get("id")})
+            if tx.get("metadata") is not None:
+                METADATA.append(tx["metadata"])
+            asset_id = (tx.get("asset") or {}).get("id")
+            if asset_id:
+                TRANSFERS.setdefault(asset_id, []).append(tx_id)
+            return self._send(tx)
 
+        if not parsed.path.endswith("/assets"):
+            return self._send({"status": 404, "detail": "not found"}, 404)
+
+        asset = payload.get("asset") or {}
+        data = asset.get("data") or {}
+        asset_id = _tx_id(json.dumps(data, sort_keys=True) + uuid.uuid4().hex)
+        asset["id"] = asset_id
+        ASSETS[asset_id] = asset
+
+        tx_id = _tx_id(asset_id + "CREATE")
+        outputs = payload.get("outputs") or [{"public_keys": [asset.get("public_key")] if asset.get("public_key") else []}]
+        tx = {
+            "id": tx_id,
+            "operation": '"CREATE"',
+            "asset": asset,
+            "inputs": payload.get("inputs") or [],
+            "outputs": outputs,
+            "metadata": None,
+            "version": "2.0",
+        }
+        TXS[tx_id] = tx
+        for out in outputs:
+            OUTPUTS.append({"transaction_id": tx_id,
+                             "public_keys": out.get("public_keys") or [],
+                             "asset_id": asset_id})
+        TRANSFERS.setdefault(asset_id, []).append(tx_id)
+        return self._send({"id": tx_id, "status": 200, "asset": asset})
+
+    # ------------------------------------------------------------------- GET
     def do_GET(self):
         parsed = urlparse(self.path)
         query = parse_qs(parsed.query)
-        if "/transactions" in parsed.path:
-            # GET /api/v1/transactions/<id>  (the driver's getTransactionById)
-            tail = parsed.path.rstrip("/").split("/")[-1]
+        path = parsed.path
+
+        if path in ("/api/v1", "/api/v1/", "/api/v1/nodes"):
+            return self._send([{"api_url": "http://127.0.0.1:9984", "node_id": "mock",
+                                "public_key": "mock", "mode": "mock"}])
+
+        if "/outputs" in path:
+            pk = (query.get("public_key") or [""])[0]
+            outs = [o for o in OUTPUTS if not pk or pk in (o.get("public_keys") or [])]
+            return self._send({"status": 200, "outputs": outs})
+
+        if "/transactions" in path:
+            tail = path.rstrip("/").split("/")[-1]
             if tail and tail != "transactions":
-                tx = {"id": tail, "status": "COMMITTED",
-                      "asset": {"id": tail, "data": {"pig": True}},
-                      "inputs": [], "outputs": [], "operation": "TRANSFER",
-                      "metadata": None, "version": "2.0", "signed": False}
-                return self._send(tx)
+                tx = TXS.get(tail)
+                if tx:
+                    return self._send(tx)
+                return self._send({"status": 200, "id": tail, "operation": '"TRANSFER"',
+                                   "asset": {"id": tail, "data": {}}, "inputs": [],
+                                   "outputs": [], "metadata": None, "version": "2.0"})
             asset_id = (query.get("asset_id") or [""])[0]
-            txs = TRANSFERS.get(asset_id) or []
-            # the app's raw HTTP call parses a bare array, the driver an object
+            txs = [TXS[t] for t in TRANSFERS.get(asset_id, []) if t in TXS]
             if query.get("asset_id"):
+                # the app's raw HTTP call parses a bare array, the driver an object
                 return self._send(txs)
             return self._send({"status": 200, "transactions": txs})
-        if parsed.path in ("/api/v1", "/api/v1/", "/api/v1/nodes"):
-            return self._send([{"api_url": "http://127.0.0.1:9984",
-                                "node_id": "mock", "public_key": "mock", "mode": "mock"}])
-        if "/assets" in parsed.path:
-            key = (query.get("search") or query.get("asset_id") or [""])[0]
+
+        if "/metadata" in path:
+            search = (query.get("search") or [""])[0]
+            rows = []
+            for meta in METADATA:
+                blob = json.dumps(meta)
+                if not search or search in blob:
+                    rows.append(meta)
+            # the app parses this one as a bare JSON array
+            return self._send(rows)
+
+        if "/assets" in path:
+            search = (query.get("search") or query.get("asset_id") or [""])[0]
             found = []
             for asset_id, asset in ASSETS.items():
-                if not key or key in json.dumps(asset):
-                    found.append({"id": asset_id, "data": asset})
-            return self._send({"status": 200, "data": found})
+                blob = json.dumps(asset.get("data") or {})
+                if not search or search in blob or search == asset_id:
+                    found.append({"id": asset_id, "data": asset.get("data") or {}})
+            if path.endswith("/assets/"):
+                # the app's raw call parses a bare JSON array; it is used both for the
+                # metadata rows (the status table) and for the asset rows
+                meta_rows = []
+                for meta in METADATA:
+                    blob = json.dumps(meta)
+                    if not search or search in blob:
+                        meta_rows.append(meta)
+                return self._send(meta_rows if meta_rows else found)
+            # the driver expects the wrapped form (its model reads "assets")
+            return self._send({"status": 200, "assets": found, "data": found})
+
         return self._send({"status": 404, "detail": "not found"}, 404)
 
+
+TRANSFERS = {}
+METADATA = []
 
 if __name__ == "__main__":
     import sys
