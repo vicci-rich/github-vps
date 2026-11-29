@@ -59,6 +59,16 @@ class Handler(BaseHTTPRequestHandler):
                 "version": payload.get("version") or "2.0",
             }
             TXS[tx_id] = tx
+            # a CREATE transaction carries the asset - the ledger keeps the asset
+            # under the id of its creating transaction (that is how BigChainDB
+            # addresses a CREATE) and the BDQL driver reads the assets from there
+            asset = tx.get("asset") or {}
+            asset_data = asset.get("data")
+            if asset_data:
+                asset = dict(asset)
+                asset["id"] = asset.get("id") or tx_id
+                tx["asset"] = asset
+                ASSETS[asset["id"]] = asset
             for out in tx["outputs"]:
                 OUTPUTS.append({"transaction_id": tx_id,
                                  "public_keys": out.get("public_keys") or [],
@@ -146,17 +156,9 @@ class Handler(BaseHTTPRequestHandler):
                 blob = json.dumps(asset.get("data") or {})
                 if not search or search in blob or search == asset_id:
                     found.append({"id": asset_id, "data": asset.get("data") or {}})
-            if path.endswith("/assets/"):
-                # the app's raw call parses a bare JSON array; it is used both for the
-                # metadata rows (the status table) and for the asset rows
-                meta_rows = []
-                for meta in METADATA:
-                    blob = json.dumps(meta)
-                    if not search or search in blob:
-                        meta_rows.append(meta)
-                return self._send(meta_rows if meta_rows else found)
-            # the driver expects the wrapped form (its model reads "assets")
-            return self._send({"status": 200, "assets": found, "data": found})
+            # the BDQL driver reads the assets with its own deserializer, which
+            # expects a bare JSON array of asset objects ({"id", "data"})
+            return self._send(found)
 
         return self._send({"status": 404, "detail": "not found"}, 404)
 
