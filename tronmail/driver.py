@@ -8,6 +8,10 @@ from ecdsa.keys import VerifyingKey
 from Crypto.Hash import keccak
 
 RPC = os.environ.get("JUSTITIA_RPC", "http://127.0.0.1:47768")
+# the justitia chain id (genesis Block.Header.chainId); the DSiSc cross-chain plugin
+# (evm-NG/system/contract/Interaction) hardcodes 5777 for the cross payload txs
+CHAIN_ID = int(os.environ.get("JUSTITIA_CHAIN_ID", "5777"))
+GAS_PRICE = 1
 KEY = os.environ.get("FOUNDATION_KEY","").strip()
 SK = None
 FROM = ""
@@ -52,7 +56,8 @@ def sign_tx(nonce, to, value, data, gas=3000000, gas_price=1, sk=None):
     if isinstance(to, str): to = bytes.fromhex(to[2:] if to.startswith("0x") else to)
     if isinstance(data, str): data = bytes.fromhex(data[2:] if data.startswith("0x") else data)
     unsigned = [nonce, gas_price, gas, to, value, data]
-    pre = rlp(unsigned + [0, b"", b""])
+    # the justitia EIP155Signer hashes [..., chainId, 0, 0] (numeric chain id)
+    pre = rlp(unsigned + [CHAIN_ID, b"", b""])
     digest = keccak.new(digest_bits=256, data=pre).digest()
     sig = sk.sign_digest_deterministic(digest, hashfunc=hashlib.sha256,
                                        sigencode=lambda r, s, o: r.to_bytes(32,"big")+s.to_bytes(32,"big"))
@@ -70,7 +75,7 @@ def sign_tx(nonce, to, value, data, gas=3000000, gas_price=1, sk=None):
         ss = (N - s_int).to_bytes(32, "big")
         recid ^= 1
     sig = rs + ss
-    v = recid + 35   # EIP-155 chainId 0
+    v = recid + 35 + 2 * CHAIN_ID   # EIP-155 (chain id 5777 - the cross plugin's id)
     # RLP integers must be canonical: strip leading zero bytes from r and s
     def _int_bytes(x):
         b = x.to_bytes(32, "big").lstrip(b"\x00")
@@ -97,7 +102,14 @@ def deploy(code, args=b""):
 
 def call(to, data, value=0, gas=3000000, sk=None, frm=None):
     frm = frm or (keccak.new(digest_bits=256, data=(sk or SK).get_verifying_key().to_string()).hexdigest()[-40:])
+    # a tx the sender cannot pay for is rejected by the validator and stalls every
+    # block ("insufficient balance for transfer") - fail here instead
+    bal = int(rpc("eth_getBalance", ["0x"+frm, "latest"]), 16)
+    need = value + gas * GAS_PRICE
+    if bal < need:
+        raise RuntimeError("account 0x%s cannot pay for the tx (balance %d < %d)" % (frm, bal, need))
     nonce = int(rpc("eth_getTransactionCount", ["0x"+frm, "pending"]), 16)
+    print("   tx from 0x%s value %d nonce %d" % (frm, value, nonce))
     h = send(sign_tx(nonce, to, value, data, gas, sk=sk))
     return h, wait(h)
 
