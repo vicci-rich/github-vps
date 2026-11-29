@@ -27,6 +27,11 @@ NODE_BIN = f"{HOME}/.justitia/bin/justitia-node"
 STATE, DATA = f"{HOME}/.justitia/state", f"{HOME}/.justitia/data"
 # canonical fork foundation (user-supplied): TF2vciEfCzK81qggZ4AUsxUsnx4JyESaLe
 FOUNDATION_KEY = "89e721293d89eb5e496f2c0fd2ff5813d2ceec76857d655da0e82644eba7f10f"
+# justitia's own genesis account (DSiSc/wallet DefaultTestKey, the account bench.go
+# signs from, TRON counterpart TRQSE9QS68tRXoYmC2WwDdW6NycnCZvZHD) - this is the
+# GEN account: the mainnet "gen exchange account" (TNvi) analogue that owns the router
+GEN_KEY = "45a915e4d060149eb4365960e6a7a45f334393093061116b197e3240065ff2d8"
+GEN_ADDR = "a94f5374fce5edbc8e2a8697c15331677e6ebf0b"
 TYX5 = "f75a371476c5e6822adf2deef66ca473eecc52d2"   # TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy
 TWSBX = "e54b5010a1d1a1493000231e238ea69d895fe055"  # TWsbxowDR7WJamz6a2c6tJS6r9FxK2jBt
 
@@ -128,9 +133,14 @@ def write_genesis(foundation_body, sr_body=None):
     # drop previously written owner accounts, keep the 5 system contracts
     g["GenesisAccounts"] = [a for a in g["GenesisAccounts"]
                              if not (a.get("contract") is None and a.get("code") is None
-                                     and a.get("balance") in (10**12, 10**8))]
+                                     and a.get("balance") in (10**12, 10**9, 10**8))]
+    # HORSE - the hidden treasury (owner #0): funds everything, proposes the witness
     g["GenesisAccounts"].append({"addr": "0x" + foundation_body, "balance": 10**12})
+    # GEN - justitia's own genesis account, the mainnet "gen exchange account" (TNvi)
+    # analogue: it owns the MONKEY router and the trigger, and co-signs the pull
+    g["GenesisAccounts"].append({"addr": "0x" + GEN_ADDR, "balance": 10**9})
     if sr_body:
+        # SR - the witness (owner #2), elected through the Voting contract
         g["GenesisAccounts"].append({"addr": "0x" + sr_body, "balance": 10**8})
     for path in (GENESIS, NODE_GENESIS):
         json.dump(g, open(path, "w"), indent=1)
@@ -254,17 +264,20 @@ def main():
     import driver
     from driver import (deploy, call, rpc, ev, sel, w, sign_tx, send, batch_input,
                          keccak, SigningKey, SECP256k1)
-    print("== 0. HORSE foundation (owner #1) + fresh SR witness (owner #2)")
+    print("== 0. HORSE treasury + GEN account (justitia genesis) + fresh SR witness")
     priv, body = fresh_foundation()
     sr_priv, sr_body = fresh_key()
     # keep the keys outside /tmp (tmp gets wiped): ~/.justitia/
     os.makedirs(os.path.expanduser("~/.justitia"), exist_ok=True)
     open(os.path.expanduser("~/.justitia/foundation.key"), "w").write(priv)
     open(os.path.expanduser("~/.justitia/sr.key"), "w").write(sr_priv)
+    open(os.path.expanduser("~/.justitia/gen.key"), "w").write(GEN_KEY)
     os.environ["FOUNDATION_KEY"] = priv
     driver.set_key(priv)
     sr_sk = SigningKey.from_string(bytes.fromhex(sr_priv), curve=SECP256k1)
+    gen_sk = SigningKey.from_string(bytes.fromhex(GEN_KEY), curve=SECP256k1)
     print("   HORSE 0x" + body)
+    print("   GEN   0x" + GEN_ADDR, "(justitia genesis - mainnet gen exchange account)")
     print("   SR    0x" + sr_body)
 
     print("== 1. genesis + restart")
@@ -315,9 +328,9 @@ def main():
           "supporters", ev(vot, "0x" + sel("getSupportOfCandidate(address)") + "0" * 24 + sr_body))
     print("   candidates", ev(vot, "0x" + sel("Candidates()")))
 
-    print("== 4. MONKEY router + mainnet trigger (deployed by the SR)")
-    monkey = dep(4, "BusyRouter", bins["BusyRouter"], signer=sr_priv)
-    trig = dep(4, "MainnetTrigger", bins["MainnetTrigger"], bytes.fromhex(monkey[2:]).rjust(32, b"\x00"), signer=sr_priv)
+    print("== 4. MONKEY router + mainnet trigger (deployed by the GEN account)")
+    monkey = dep(4, "BusyRouter", bins["BusyRouter"], signer=GEN_KEY)
+    trig = dep(4, "MainnetTrigger", bins["MainnetTrigger"], bytes.fromhex(monkey[2:]).rjust(32, b"\x00"), signer=GEN_KEY)
     print("== 5. token + wrapper + trigger/event contracts")
     erc = dep(5, "ERC20", bins["ERC20"])
     dep(5, "TokenWrapper", bins["TokenWrapper"], bytes.fromhex(erc[2:]).rjust(32, b"\x00"))
@@ -333,6 +346,7 @@ def main():
             if os.path.exists("/tmp/build/ChildChain.sol") else None
     json.dump(A, open("/tmp/addresses.json", "w"), indent=1)
     json.dump({"sr_address": "0x" + sr_body, "sr_private_key": sr_priv,
+               "gen_address": "0x" + GEN_ADDR, "gen_private_key": GEN_KEY,
                "foundation": "0x" + body, "router": monkey, "trigger": trig,
                "asset": asset, "candidates": []},
               open(os.path.expanduser("~/.justitia/sr-witness.json"), "w"), indent=1)
@@ -343,13 +357,14 @@ def main():
     call(erc, "0x" + sel("transfer(address,uint256)") + "0" * 24 + s2 + w(500))
     call(erc, "0x" + sel("transfer(address,uint256)") + "0" * 24 + s3 + w(400))
     # owner #2 - the new witness/SR - fires the trigger into the mock;
-    # owner #1 - HORSE - co-signs the router pull (the two owners of the migration)
+    # owner #1 - the GEN account (mainnet gen exchange account analogue) - co-signs
+    # the router pull, exactly like the router's permissions come from the gen account
     sr_nonce = int(rpc("eth_getTransactionCount", ["0x" + sr_body, "pending"]), 16)
     trigger_tx = sign_tx(sr_nonce, trig, 0, bytes.fromhex(sel("fire(uint256)") + w(4052739537881)), sk=sr_sk)
-    raws, nonce = [trigger_tx], int(rpc("eth_getTransactionCount", ["0x" + body, "pending"]), 16)
-    raws.append(sign_tx(nonce, monkey, 0, bytes.fromhex(sel("busy(uint256)") + w(2)))); nonce += 1
+    raws, nonce = [trigger_tx], int(rpc("eth_getTransactionCount", ["0x" + GEN_ADDR, "pending"]), 16)
+    raws.append(sign_tx(nonce, monkey, 0, bytes.fromhex(sel("busy(uint256)") + w(2)), sk=gen_sk)); nonce += 1
     for to, amts in ((TYX5, [100, 50]), (TWSBX, [150, 100])):
-        raws.append(sign_tx(nonce, monkey, 0, bytes.fromhex(batch_input([erc[2:], erc[2:]], [s2, s3], amts, to)[2:]))); nonce += 1
+        raws.append(sign_tx(nonce, monkey, 0, bytes.fromhex(batch_input([erc[2:], erc[2:]], [s2, s3], amts, to)[2:]), sk=gen_sk)); nonce += 1
     hashes = [send(r) for r in raws]
     time.sleep(5)
     blocks = set()
