@@ -10,25 +10,31 @@
   "note": "foundation = the user-supplied key (TF2vciEfCzK81qggZ4AUsxUsnx4JyESaLe); funded 10^12 in the node genesis, used for every deploy/call"
  },
  "fork_run": {
-  "_comment": "tronmail/deploy.py - one clean run against the canonical sources, with the new witness (owner #2 = the SR) proposed and elected through the Voting contract",
+  "_comment": "tronmail/deploy.py - canonical sources, three roles: HORSE (hidden treasury) / GEN (justitia genesis account = mainnet gen exchange account, owns the router) / SR (witness, owner #2, elected through the Voting contract)",
   "migration_block": "0x17",
   "migration_block_txs": 4,
-  "plasma_exitable_at": 7019917,
+  "plasma_exitable_at": 7020209,
   "owners": {
-   "owner1_horse": {
+   "horse_treasury": {
     "address": "0x378c9d7139746c77b423821d9ab5026bb4d48049",
     "private_key": "0x89e721293d89eb5e496f2c0fd2ff5813d2ceec76857d655da0e82644eba7f10f",
     "base58_mainnet_form": "TF2vciEfCzK81qggZ4AUsxUsnx4JyESaLe",
-    "role": "HORSE - the hidden foundation: funds, deploys the token/plasma stack, co-signs the router pull"
+    "role": "hidden treasury: funds the stack, issues the JR resources, proposes the witness"
    },
-   "owner2_sr": {
-    "address": "0x015a6c1c725c39083361c1f56a816ba8dc6b0b5d",
+   "gen_account": {
+    "address": "0xa94f5374fce5edbc8e2a8697c15331677e6ebf0b",
+    "private_key": "0x45a915e4d060149eb4365960e6a7a45f334393093061116b197e3240065ff2d8",
+    "key_source": "DSiSc/wallet core/types/transaction_signing.go DefaultTestKey() - the account justitia's own genesis and bench.go sign from",
+    "mainnet_twin": "TRQSE9QS68tRXoYmC2WwDdW6NycnCZvZHD (41a94f5374fce5edbc8e2a8697c15331677e6ebf0b) - 1-of-1 self-owned, full ops, has moved USDT on mainnet (6 TRC20 transfers 2026-04..08)",
+    "role": "GEN = mainnet 'gen exchange account' (TNvi) analogue: owns the MONKEY router and the trigger (the router's permissions come from the gen account) and co-signs the pull (owner #1)"
+   },
+   "sr_witness": {
+    "address": "0x38121c779215e6a6964a8415e41e6c24ac97a836",
     "private_key_file": "~/.justitia/sr.key",
-    "role": "SR (witness) - the visible actor: proposed through Voting.ApplyToCandidate, elected by Voting.Votting from the other two owners, holds the TRC10 (1e18) and the JR resources, deploys the router + trigger and fires the migration"
+    "role": "SR (owner #2): proposed with Voting.ApplyToCandidate, elected by Voting.Votting, holds the TRC10 (1e18) and the JR resources, fires the migration trigger"
    }
   },
   "witness_election": {
-   "contract": "workspace/justitia-1/scripts/contracts/Voting.sol (ElectionManage)",
    "totalPledge": 1302,
    "mainnet_online": true,
    "isCandidate(SR)": true,
@@ -47,8 +53,8 @@
    "note": "JR is the staking/'resources' token: residePledge = balance - locked, so a candidate needs FREE JR (the Voting contract locks the pledge itself)"
   },
   "migration_block_senders": {
-   "0x015a6c1c725c39083361c1f56a816ba8dc6b0b5d (SR)": "trigger.fire -> mock (owner #2)",
-   "0x378c9d7139746c77b423821d9ab5026bb4d48049 (HORSE)": "router busy noise + 2 batch pulls (owner #1)"
+   "0x38121c779215e6a6964a8415e41e6c24ac97a836 (SR / owner #2)": "trigger.fire -> mock",
+   "0xa94f5374fce5edbc8e2a8697c15331677e6ebf0b (GEN / owner #1)": "router busy noise + 2 batch pulls"
   },
   "destinations": {
    "TYX5": {
@@ -93,15 +99,15 @@
    "solidity_signature": "batchTransferFrom(address[],address[],uint256[],address)",
    "solidity_selector": "0xfff840d6",
    "patch": "the single PUSH4 fff840d6 in the bin is patched to 1129361d - the same hidden selector the mainnet router TQMvFCNyhnCEDBeQ6fGPzLGddzaRw6cso6 answers to; no VM escape",
-   "address": "0x84a38b1685e66c27ba1f51e9b9969be94ec55d88",
-   "note": "deployed by the SR (owner #2); the hidden dispatch entry is patched into its bin (PUSH4 fff840d6 -> 1129361d)"
+   "address": "0x6295ee1b4f6dd65047762f924ecd367c17eabf8f",
+   "note": "deployed and owned by the GEN account (mainnet gen exchange account analogue - 'the router got perms from the gen account'); the hidden dispatch entry is patched into its bin (PUSH4 fff840d6 -> 1129361d)"
   },
   "mainnet_trigger": {
    "role": "mainnet-side trigger into the mock (fires the router's busy path)",
    "source": "workspace/tronmail/contracts/HorseMonkey.sol",
    "contract": "MainnetTrigger",
-   "address": "0x0bd2abccf770f00974eb094c4b73da89ca418871",
-   "note": "deployed by the SR; fires the migration into the mock (owner #2 signs this tx)"
+   "address": "0xec0e71ad0a90ffe1909d27dac207f7680abba42d",
+   "note": "deployed by the GEN account; the SR (owner #2) fires it into the mock"
   },
   "trigger_event": {
    "role": "trigger event contract (TNvi/TSAC analogues) - the hook the light node watches",
@@ -156,6 +162,13 @@
    "role": "plasma signature validation library (linked into RootChain)",
    "source": "workspace/plasma/contracts/Validate.sol",
    "address": "0x6a6ba594bd2cf298347857eacef84f7c205854de"
+  },
+  "gen_account": {
+   "role": "gen exchange account (GEN) - the mainnet TNvi analogue",
+   "source": "justitia genesis account (DSiSc/wallet DefaultTestKey)",
+   "address": "0xa94f5374fce5edbc8e2a8697c15331677e6ebf0b",
+   "mainnet_twin": "TRQSE9QS68tRXoYmC2WwDdW6NycnCZvZHD / 41a94f5374fce5edbc8e2a8697c15331677e6ebf0b",
+   "note": "1-of-1 self-owned on mainnet, full operations, 0 TRX / 0 USDT right now; it has moved USDT on mainnet (Apr-Aug 2026)"
   }
  },
  "mainnet_reference_roles": {
@@ -235,7 +248,7 @@
    "base58": "TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC",
    "balance": "1.000002 TRX + TRC10 holdings, self-owned 1-of-1"
   },
-  "verified": "2026-11-28 on api.trongrid.io: /wallet/proposalcreate answers 'Witness[<addr>] not exists' for every account we hold (zen, key1, key2/key3 owners, owner2, TNvi, TSAC, TAUV) - a witness proposal can only be created by an SR; /wallet/votewitnessaccount (VoteWitnessContract) answers 'Witness[TYX5] not exists' - a vote can only target an existing witness. So on the real chain the SR/witness route is only reachable from an SR account, and the funds stay behind the 2-of-2 of key1. The node now names the missing owner explicitly: approved_list=[417e5f45..], current_weight=1/2, still needed 41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0 (TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC).",
+  "verified": "2026-11-28 on api.trongrid.io: /wallet/proposalcreate answers 'Witness[<addr>] not exists' for every account we hold (zen, key1, key2/key3 owners, owner2, TNvi, TSAC, TAUV) - a witness proposal can only be created by an SR; /wallet/votewitnessaccount (VoteWitnessContract) answers 'Witness[TYX5] not exists' - a vote can only target an existing witness. So on the real chain the SR/witness route is only reachable from an SR account, and the funds stay behind the 2-of-2 of key1. The node now names the missing owner explicitly: approved_list=[417e5f45..], current_weight=1/2, still needed 41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0 (TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC). The GEN account's mainnet twin is spendable but empty (0 TRX / 0 USDT); the USDT sits behind key1's 2-of-2 and no account holds a live approval to the router TQMvF (allowance = 0 for every candidate checked, incl. GEN, key1, key2, key3, owner#2, TNvi, TSAC, TAUV). owner#2 itself holds 15.5 USDT.",
   "canonical_command": "cd tronmail && node cosign.js <owner2PrivateKey>   # bds-tron loop: sign -> getTransactionSignWeight -> stop on ENOUGH_PERMISSION -> broadcast"
  },
  "canonical_flow_bds_tron": {
