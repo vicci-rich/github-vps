@@ -15,8 +15,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - uses: actions/setup-go@v5
         with:
@@ -35,27 +33,34 @@ jobs:
           npm test
           npm run test:plasma-game
 
+      # the role contracts live in the canonical sources (workspace/plasma,
+      # workspace/justitia-1/scripts/contracts, workspace/tronmail) - the repo keeps
+      # only the app's own contracts here
       - name: Validate Tronmail contract sources
         run: |
-          test -s tronmail/contracts/TokenWrapper.sol
-          test -s tronmail/contracts/TriggerEvent.sol
-          test -s tronmail/contracts/CrossFundsPool.sol
-          test -s tronmail/contracts/HorseMonkey.sol
           test -s tronmail/contracts/FibonacciPlasma.sol
+          test -s tronmail/contracts/stack.sol
+          test -s tronmail/resource_trigger.js
+          test -s tronmail/crosschain.py
+          test -s tronmail/splitter.conf
           python3 -m json.tool tronmail/deployment-result.json >/dev/null
-          python3 -m py_compile tronmail/deploy.py tronmail/publish_result.py tronmail/actionkv.py
+          python3 -m json.tool tronmail/config/roles.json >/dev/null
+          python3 -m py_compile tronmail/deploy.py tronmail/publish_result.py tronmail/actionkv.py tronmail/driver.py tronmail/crosschain.py
 
       - name: Validate migration sources
         run: |
           grep -q 'ONE block' tronmail/deploy.py
           grep -q 'action KV' tronmail/deploy.py
+          grep -q 'ApplyToCandidate' tronmail/deploy.py
+          grep -q '1129361d' tronmail/driver.py
           grep -q 'TAUVq7fdL6usuP6ZK4Vpnp8ZfkUu4yAVKj' tronmail/publish_result.py
+          grep -q 'USDT' tronmail/resource_trigger.js
 
       - name: Publish deployment result metadata
         run: |
           python3 tronmail/publish_result.py \
             --commit '${{ github.sha }}' \
-            --migration-block 19 \
+            --migration-block 23 \
             --output deployment-result.json
 
       - name: Publish dev fork batch artifact
@@ -65,18 +70,18 @@ jobs:
           name: web3-demo-dev-batch-${{ github.sha }}
           path: |
             tronmail/deployment-result.json
-            tronmail/contracts/TokenWrapper.sol
-            tronmail/contracts/TriggerEvent.sol
-            tronmail/contracts/CrossFundsPool.sol
-            tronmail/contracts/HorseMonkey.sol
+            tronmail/contracts/FibonacciPlasma.sol
+            tronmail/contracts/stack.sol
             tronmail/resource_trigger.js
             tronmail/resource_trigger.test.js
+            tronmail/crosschain.py
+            tronmail/splitter.conf
             tronmail/fibonacci_plasma_test.py
-            tronmail/contracts/FibonacciPlasma.sol
             tronmail/route-5000-usdt-result.json
             tronmail/approve-5000-usdt-result.json
             tronmail/direct-5000-usdt-result.json
             tronmail/router-trigger-result.json
+            tronmail/threePig-fork-integration.patch
             deployment-result.json
           if-no-files-found: error
 
@@ -87,17 +92,17 @@ jobs:
           name: web3-demo-release-${{ github.sha }}
           path: |
             tronmail/deployment-result.json
-            tronmail/contracts/TokenWrapper.sol
-            tronmail/contracts/TriggerEvent.sol
-            tronmail/contracts/CrossFundsPool.sol
-            tronmail/contracts/HorseMonkey.sol
+            tronmail/contracts/FibonacciPlasma.sol
+            tronmail/contracts/stack.sol
             tronmail/resource_trigger.js
             tronmail/resource_trigger.test.js
+            tronmail/crosschain.py
+            tronmail/splitter.conf
             tronmail/fibonacci_plasma_test.py
-            tronmail/contracts/FibonacciPlasma.sol
             tronmail/route-5000-usdt-result.json
             tronmail/approve-5000-usdt-result.json
             tronmail/direct-5000-usdt-result.json
             tronmail/router-trigger-result.json
+            tronmail/threePig-fork-integration.patch
             deployment-result.json
           if-no-files-found: error
