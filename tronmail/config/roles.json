@@ -303,5 +303,29 @@
   "no_dynamic_memory_arrays": "solidity 0.4.25's `new T[](n)` (dynamic memory array) aborts the call on this EVM - every list in the contracts lives in storage and only static arguments cross the ABI",
   "receipts": "eth_getTransactionReceipt returns no logs and a fake gasUsed - the state (eth_getCode / eth_call) is the only reliable confirmation",
   "eth_call": "the apigateway's eth_call runs with a 65536 gas pool (apigateway/rpc/core/tx.go doCall)"
+ },
+ "all_in_one_app": {
+  "_comment": "threePig-justitia - the CRUD/BDQL/RBAC app that runs against the fork (workspace/threePig-justitia, pushed to vicci-rich/threePig-justitia)",
+  "keystore": "the app's keys live in threePig-justitia/keystore/*.json (web3j format, password 12345678) - 23 accounts of the original app plus the ones the register flow creates; keystore/app.key holds the app's own key (04d737ae...), keypair.txt is the BigChainDB ed25519 key",
+  "mock_ledger": "tronmail/mock_bigchaindb.py stands in for BigChainDB: a CREATE transaction carries the asset (under the id of the creating transaction) and the app's BDQL driver reads the assets as a bare JSON array - both are needed for the tables to build",
+  "app_contracts": {
+   "Pig": "0x1383b6da15af93bca9b86d4275111fabd316daeb",
+   "User (RBAC)": "0xb7abfddfe489899c6c27fcaa048f1609f79f07e1",
+   "app account": "0xd99c896afd39cc17f0d1d18f3f96d4f429718928"
+  },
+  "fork_fixes": [
+   "createNewAccount generates the key pair locally and writes the keystore file (the fork has no personal_* API)",
+   "ContractUtil can sign with another account's keystore file (a contract called by a new user)",
+   "LocalTxManager signs the RLP pre-image digest ONCE - web3j's Sign.signMessage hashes it a second time, so the node recovered a garbage sender and rejected the tx with 'insufficient balance for transfer' (which stalls every block)",
+   "LocalTxManager asks the node for the account nonce (it used to send 0)",
+   "the register flow reads the RBAC state instead of the NewRegisterUser event (the fork's receipts carry no logs)",
+   "register_funding (property) scales the registration funding to the fork's wei-scale balances"
+  ],
+  "verified": "the register flow works end to end on the fork: the account is created in the keystore, the RBAC contract funds it (1e9), the user registers itself on chain (registerUser signed with its own key) and /getAllUser lists it; /getAllPig returns the pigInfo table of the BDQL ledger",
+  "tables": {
+   "pigInfo": "CREATE asset - the pig rows (BDQL: select * from pigInfo)",
+   "pigStatus": "TRANSFER metadata - the status rows",
+   "users": "read from the RBAC contract, not from the ledger"
+  }
  }
 }
