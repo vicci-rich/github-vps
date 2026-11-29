@@ -69,7 +69,8 @@
     "erc20_usdt_equiv": 250,
     "plasma_child_jt": 466
    }
-  }
+  },
+  "chain_id": 5777
  },
  "roles": {
   "gen_asset": {
@@ -261,5 +262,24 @@
   "witness": "witness/WalletTestWitness001: freezeBalance (voting power) -> voteWitnessAccount(VoteWitnessContract{votes:[{vote_address,vote_count}]}). newaddinterface2/CreateaAndUpdateWitness2Test: createWitness2 (WitnessCreateContract) needs balance >= AccountUpgradeCost. /wallet/proposalcreate answers 'Witness[..] not exists' unless the proposer is an SR.",
   "events": "onlinestress/ContractEvent001: depositForEventNoIndex / OneIndex / TwoIndex / Cycle + depositForLog variants, read back with getTransactionInfoById.",
   "account": "newaddinterface2/CreateAccount2Test: createAccount2(owner,newAddress,key)."
+ },
+ "canonical_plugins": {
+  "_comment": "DSiSc justitia chain plugins - the reference implementation of this flow",
+  "evm-NG/system/contract/rpc/rpc_handler.go": "the cross precompile at 0x...11101: ForwardFunds(string,uint64,string,string) / GetTxState(string,uint64,string,string) / ReceiveFunds(address,uint64,string,uint64)",
+  "evm-NG/system/contract/Interaction/cross_transaction.go": "chain flags 'chainA'/'chainB', ChainACrossChainPort=47768, ChainBCrossChainPort=47769; the payload tx is broadcast to the OPPOSITE chain, the receiveFunds tx to the chain named by the flag; the cross signer is 0x0fA3E9c7065Cf9b5f513Fb878284f902d167870c (key 29ad43a4ebb4a65436d9fb116d471d96516b3d5cc153e045b384664bed5371b9), chain id 5777",
+  "wallet/core/types/transaction_signing.go": "DefaultTestKey() = 45a915e4... -> 0xa94f5374fce5edbc8e2a8697c15331677e6ebf0b (the justitia genesis account, TRON twin TRQSE9QS68tRXoYmC2WwDdW6NycnCZvZHD); the EIP155Signer hashes [..., chainId, 0, 0] with keccak256",
+  "scripts/contracts/CrossFundsPool.sol": "the pool at the genesis CREATE nonce 4 = 0x47c5e40890bce4a473a49d7501808b9633f29782 - crossTx(to,payload,chainFlag) / queryTx(user,chainFlag) / receiveFunds(user,payload,amount,chainId)",
+  "plasma/js/EventCenter.js": "the confirmed-block gateway: verifies the block at the justitia RPC, then runs RESOURCE_TRIGGER_SCRIPT; the plasma side: Deposit -> depositRoutedChild -> CreateBlock -> addBlock -> submitBlock -> startExit (utxoPos = blockNum*1e9) -> the queue matures at +2 weeks",
+  "bds-tron/*/wallet": "the canonical multisign loop: sign every owner key, ask getTransactionSignWeight after each signature (ENOUGH_PERMISSION -> stop), then broadcast"
+ },
+ "chain_identity": {
+  "genesis_chain_id": 5777,
+  "signing": "EIP-155 pre-image [nonce, gasPrice, gas, to, value, data, chainId, 0, 0] hashed with keccak256; v = recid + 35 + 2*chainId",
+  "note": "the fork's genesis Block.Header.chainId is 5777 (the id the DSiSc cross plugin hardcodes); with chainId 0 the signer hashes [...,0,0,0] and the tx recovers a garbage sender - that is why the earlier sends produced empty states and 'insufficient balance'"
+ },
+ "cross_chain": {
+  "chains": "chainA = 47768 (mainnet side), chainB = 47769 (the shasta/dev branch)",
+  "state": "the two-chain pair runs (chainB up, the CrossFundsPool at the same address on both); the precompile is reachable, but the canonical pool -> ForwardFunds encoding panics the node in extractDynamicTypeData (plugin decoder bug) - drive the hop with tronmail/crosschain.py",
+  "verified": "the precompile logs 'contract RPC method: 0xd34ee7e8' (ForwardFunds) when the pool calls it, and the payload tx is broadcast to the opposite chain's apigateway"
  }
 }
