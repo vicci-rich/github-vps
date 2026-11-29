@@ -57,19 +57,19 @@ def main():
 
     print("== 1. the pool accounts approve the router and receive the token")
     for sk, frm in ((K2, s2), (K3, s3)):
-        call(erc, "0x" + sel("approve(address,uint256)") + "0" * 24 + monkey[2:] + w(2 ** 200)[2:], sk=sk, frm=frm)
+        call(erc, "0x" + sel("approve(address,uint256)") + "0" * 24 + monkey[2:] + w(2 ** 200), sk=sk, frm=frm)
     for who, amount in ((s2, 500), (s3, 400)):
         before = token_balance(who)
-        call(erc, "0x" + sel("transfer(address,uint256)") + "0" * 24 + who[2:] + w(amount)[2:])
+        call(erc, "0x" + sel("transfer(address,uint256)") + "0" * 24 + who[2:] + w(amount))
         print("   %s token %d -> %d" % (who[:10], before, wait_token(who, before + amount)))
     for who, label in ((s2, "s2"), (s3, "s3")):
         print("   %s token balance %d" % (label, token_balance(who)))
 
     print("== 2. the batch - ONE block (trigger -> mock, busy noise, 2 pulls)")
     sr_nonce = int(rpc("eth_getTransactionCount", ["0x" + sr_addr, "latest"]), 16)
-    raws = [sign_tx(sr_nonce, trig, 0, bytes.fromhex(sel("fire(uint256)") + w(4052739537881)[2:]), sk=sr_sk)]
+    raws = [sign_tx(sr_nonce, trig, 0, bytes.fromhex(sel("fire(uint256)") + w(4052739537881)), sk=sr_sk)]
     nonce = int(rpc("eth_getTransactionCount", [GEN_ADDR, "latest"]), 16)
-    raws.append(sign_tx(nonce, monkey, 0, bytes.fromhex(sel("busy(uint256)") + w(2)[2:]), sk=gen_sk))
+    raws.append(sign_tx(nonce, monkey, 0, bytes.fromhex(sel("busy(uint256)") + w(2)), sk=gen_sk))
     nonce += 1
     for to, amts in ((TYX5, [100, 50]), (TWSBX, [150, 100])):
         data = batch_input([erc[2:], erc[2:]], [s2[2:], s3[2:]], amts, to[2:])

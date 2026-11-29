@@ -94,8 +94,18 @@ def wait(hash_, tries=40):
         time.sleep(0.4)
     return None
 
+def nonce_of(addr):
+    """The account nonce of a justitia node.
+
+    The node answers "pending" with a value that is not the account nonce (the
+    txpool does not track the pending nonce of an account here), so a tx built
+    with it is dropped as "nonce too low" and nothing happens on chain. The mined
+    nonce ("latest") is the one to use.
+    """
+    return int(rpc("eth_getTransactionCount", ["0x"+addr, "latest"]), 16)
+
 def deploy(code, args=b""):
-    nonce = int(rpc("eth_getTransactionCount", ["0x"+FROM, "pending"]), 16)
+    nonce = nonce_of(FROM)
     h = send(sign_tx(nonce, b"", 0, bytes.fromhex(code[2:] if code.startswith("0x") else code)+args))
     r = wait(h)
     return r["contractAddress"], h, r
@@ -108,7 +118,7 @@ def call(to, data, value=0, gas=3000000, sk=None, frm=None):
     need = value + gas * GAS_PRICE
     if bal < need:
         raise RuntimeError("account 0x%s cannot pay for the tx (balance %d < %d)" % (frm, bal, need))
-    nonce = int(rpc("eth_getTransactionCount", ["0x"+frm, "pending"]), 16)
+    nonce = nonce_of(frm)
     print("   tx from 0x%s value %d nonce %d" % (frm, value, nonce))
     h = send(sign_tx(nonce, to, value, data, gas, sk=sk))
     return h, wait(h)

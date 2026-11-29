@@ -22,7 +22,7 @@ sleep 12
 echo "== start chainB (shasta/dev side)"
 setsid env \
  JUSTITIA_GENERAL_APIGATEWAY="tcp://0.0.0.0:47769" \
- JUSTITIA_GENERAL_REPOSITORY_STATEPATH=/home/codespace/.justitia/chainB2/state \
+ JUSTITIA_GENERAL_REPOSITORY_PLUGIN=memorydb JUSTITIA_GENERAL_REPOSITORY_STATEPATH=/home/codespace/.justitia/chainB2/state \
  JUSTITIA_GENERAL_REPOSITORY_DATAPATH=/home/codespace/.justitia/chainB2/data \
  JUSTITIA_GENERAL_P2P_BLOCKSYNCER_LISTENADDRESS=tcp://0.0.0.0:46670 \
  JUSTITIA_GENERAL_P2P_BLOCK_LISTENADDRESS=tcp://0.0.0.0:46671 \

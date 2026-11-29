@@ -13,9 +13,36 @@ import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import driver
-from driver import deploy, rpc
+from driver import deploy, rpc, call
 
 GEN_KEY = "45a915e4d060149eb4365960e6a7a45f334393093061116b197e3240065ff2d8"
+
+
+def sel(sig):
+    from Crypto.Hash import keccak
+    return keccak.new(digest_bits=256, data=sig.encode()).hexdigest()[:8]
+
+
+def w(x):
+    return format(x, "064x")
+
+
+def enc_str(text):
+    b = text.encode()
+    return w(32) + w(len(b)) + b.hex() + "0" * ((32 - len(b) % 32) % 32)
+
+
+def fork_token_bin():
+    import solcx
+    solcx.install_solc("0.4.25")
+    src = os.path.join(HERE, "contracts", "ForkToken.sol")
+    out = solcx.compile_standard({
+        "language": "Solidity",
+        "sources": {"ForkToken.sol": {"content": open(src).read()}},
+        "settings": {"evmVersion": "byzantium",
+                     "outputSelection": {"*": {"*": ["evm.bytecode.object"]}}},
+    }, solc_version="v0.4.25")
+    return out["contracts"]["ForkToken.sol"]["ForkToken"]["evm"]["bytecode"]["object"]
 
 
 def main():
@@ -44,7 +71,13 @@ def main():
     trig = dep(4, "MainnetTrigger", bins["MainnetTrigger"],
                bytes.fromhex(monkey[2:]).rjust(32, b"\x00"), signer=GEN_KEY)
     print("== 5. token + wrapper + trigger/event contracts")
-    erc = dep(5, "ERC20", bins["ERC20"])
+    # the fork drops the keccak derived slots a constructor writes, so the token's
+    # supply is seeded by a transaction (tronmail/contracts/ForkToken.sol)
+    erc = dep(5, "ERC20", fork_token_bin())
+    driver.set_key(foundation)
+    call(erc, "0x" + sel("setMeta(string,string)") + enc_str("JueJin Token") + enc_str("JT"))
+    call(erc, "0x" + sel("mint(address,uint256)") + "0" * 24 + driver.FROM + w(1000))
+    print("   token seeded: totalSupply %d" % int(rpc("eth_call", [{"to": erc, "data": "0x" + sel("totalSupply()")}, "latest"]), 16))
     dep(5, "TokenWrapper", bins["TokenWrapper"], bytes.fromhex(erc[2:]).rjust(32, b"\x00"))
     dep(5, "TriggerEvent1", bins["TriggerEvent"])
     dep(5, "TriggerEvent2", bins["TriggerEvent"])

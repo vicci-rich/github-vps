@@ -33,7 +33,7 @@ mkdir -p "$STATE" "$DATA"
 echo "== start the node"
 if [ "$PORT" = "47769" ]; then
   setsid env JUSTITIA_GENERAL_APIGATEWAY="tcp://0.0.0.0:47769" \
-    JUSTITIA_GENERAL_REPOSITORY_STATEPATH=$STATE JUSTITIA_GENERAL_REPOSITORY_DATAPATH=$DATA \
+    JUSTITIA_GENERAL_REPOSITORY_PLUGIN=memorydb JUSTITIA_GENERAL_REPOSITORY_STATEPATH=$STATE JUSTITIA_GENERAL_REPOSITORY_DATAPATH=$DATA \
     JUSTITIA_GENERAL_P2P_BLOCKSYNCER_LISTENADDRESS=tcp://0.0.0.0:46670 \
     JUSTITIA_GENERAL_P2P_BLOCK_LISTENADDRESS=tcp://0.0.0.0:46671 \
     JUSTITIA_GENERAL_P2P_TX_LISTENADDRESS=tcp://0.0.0.0:46672 \
@@ -41,7 +41,10 @@ if [ "$PORT" = "47769" ]; then
     nohup /home/codespace/.justitia/bin/justitia-node --log_level=1 > /tmp/justitia-b.out 2>&1 &
 else
   cd /workspaces/github-vps/workspace/justitia-1
-  setsid nohup /home/codespace/.justitia/bin/justitia-node --log_level=1 > /tmp/justitia.out 2>&1 &
+  setsid env JUSTITIA_GENERAL_REPOSITORY_PLUGIN=memorydb JUSTITIA_LOGGING_FILE_ENABLED=true \
+  JUSTITIA_LOGGING_FILE_PATH=/home/codespace/.justitia/logs/justitia-chainA.log \
+  JUSTITIA_LOGGING_FILE_LEVEL=1 JUSTITIA_LOGGING_FILE_FORMAT=json JUSTITIA_LOGGING_FILE_CALLER=true \
+  nohup /home/codespace/.justitia/bin/justitia-node --log_level=1 > /tmp/justitia.out 2>&1 &
   cd /workspaces/github-vps/tronmail
 fi
 sleep 16

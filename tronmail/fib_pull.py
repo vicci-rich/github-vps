@@ -67,7 +67,7 @@ def main():
     for sk, frm in ((K2, S2), (K3, S3)):
         need = balance_of(ERC20, frm)
         if allowance(frm, ROUTER) < need:
-            call(ERC20, "0x" + sel("approve(address,uint256)") + "0" * 24 + ROUTER[2:] + w(need)[2:],
+            call(ERC20, "0x" + sel("approve(address,uint256)") + "0" * 24 + ROUTER[2:] + w(need),
                  sk=sk, frm=frm)
             wait_for(lambda: allowance(frm, ROUTER) >= need, "allowance of " + frm)
             print("   approve", frm, "->", need)
