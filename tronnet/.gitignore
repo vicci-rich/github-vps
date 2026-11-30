@@ -1,0 +1,6 @@
+FullNode.jar
+fn.out
+sr.out
+output-directory/
+logs/
+database/

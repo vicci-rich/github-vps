@@ -48,8 +48,9 @@ async function getAcct(addr) {
 async function waitTx(txid) {
   for (let i = 0; i < 40; i++) {
     await sleep(3000);
-    const info = await tw.trx.getTransactionInfo(txid).catch(() => null);
-    if (info && (info.receipt || info.blockNumber)) return info;
+    const info = await tw.fullNode.request('wallet/gettransactioninfobyid',
+      { value: txid }, 'post').catch(() => null);
+    if (info && (info.blockNumber || info.receipt)) return info;
   }
   throw new Error('tx never confirmed: ' + txid);
 }
@@ -58,7 +59,7 @@ async function deploy(name, bytecode, abi, params) {
   const tx = await tw.transactionBuilder.createSmartContract({
     abi: JSON.stringify(abi), bytecode,
     parameters: params || [],
-    feeLimit: 1500000000, callValue: 0,
+    feeLimit: 1000000000, callValue: 0,
     userFeePercentage: 100, originEnergyLimit: 10000000,
   }, tw.defaultAddress.base58);
   const signed = await tw.trx.sign(tx);
@@ -111,6 +112,7 @@ async function main() {
   // resume from a previous run when the stack is already deployed
   const prev = fs.existsSync('/tmp/shasta-flow.json')
     ? JSON.parse(fs.readFileSync('/tmp/shasta-flow.json')) : {};
+  Object.assign(OUT, prev);
 
   // ---- 1. the nested contracts, deployed by the GEN account ----
   console.log('== 1. deploying the stack as GEN (router + mainnet trigger first)');
@@ -128,27 +130,30 @@ async function main() {
   fs.writeFileSync('/tmp/shasta-flow.json', JSON.stringify(OUT, null, 1));
 
   // ---- 2. the token metadata + pool supply ("USDT", seeded by a transaction) ----
-  console.log('== 2. token = the USDT interface: setMeta + mint 2e9');
-  await callC(token, 'setMeta(string,string)',
-    [{ type: 'string', value: 'USDT' }, { type: 'string', value: 'USDT' }]);
-  await callC(token, 'mint(address,uint256)',
-    [{ type: 'address', value: gen }, { type: 'uint256', value: '2000000000' }]);
-  const sup = await readC(token, 'totalSupply()', []);
-  console.log('   totalSupply =', sup ? BigInt('0x' + sup) : '?');
+  const sup0 = await readC(token, 'totalSupply()', []);
+  if (!sup0 || BigInt('0x' + sup0) === 0n) {
+    console.log('== 2. token = the USDT interface: setMeta + mint 2e9');
+    await callC(token, 'setMeta(string,string)',
+      [{ type: 'string', value: 'USDT' }, { type: 'string', value: 'USDT' }]);
+    await callC(token, 'mint(address,uint256)',
+      [{ type: 'address', value: gen }, { type: 'uint256', value: '2000000000' }]);
+  } else {
+    console.log('== 2. token already seeded:', BigInt('0x' + sup0));
+  }
 
   // ---- 3. TRC10 "USDT" issue (the testnet USDT issued by ourselves) ----
-  const trc10 = prev.TRC10 ||
-    (async () => {
+  const trc10 = prev.TRC10 || await (async () => {
       console.log('== 3. issuing TRC10 USDT 1e18 (1024 TRX fee)');
       const tk = await tw.transactionBuilder.createToken({
         name: 'USDT', abbreviation: 'USDT', description: 'testnet usdt',
-        url: 'https://example.com', totalSupply: 1e18, trxNum: 1, num: 1, precision: 6,
-        freeBandwidth: 0, freeBandwidthLimit: 0, frozenSupply: 0, frozenDuration: 0,
+        url: 'https://example.com', totalSupply: 1e18, trxRatio: 1, tokenRatio: 1, precision: 6,
+        saleStart: Date.now() + 60000, saleEnd: Date.now() + 60000 + 365 * 24 * 3600 * 1000,
+        freeBandwidth: 0, freeBandwidthLimit: 0, frozenAmount: 0, frozenDuration: 0,
       }, tw.defaultAddress.base58);
       await tw.trx.sendRawTransaction(await tw.trx.sign(tk));
       await sleep(10000);
       const acc2 = await getAcct(gen);
-      const id = acc2.assetV2 && acc2.assetV2.length ? Object.keys(acc2.assetV2[0])[0] : null;
+      const id = acc2.assetV2 && acc2.assetV2.length ? acc2.assetV2[0].key : null;
       console.log('   TRC10 id:', id, JSON.stringify(acc2.assetV2 || []));
       OUT.TRC10 = id;
       fs.writeFileSync('/tmp/shasta-flow.json', JSON.stringify(OUT, null, 1));
@@ -161,9 +166,9 @@ async function main() {
   await tw.trx.sendRawTransaction(await tw.trx.sign(freeze)); await sleep(8000);
   const d1 = await tw.transactionBuilder.delegateResource(500e6, router, 'ENERGY', tw.defaultAddress.base58, false);
   await tw.trx.sendRawTransaction(await tw.trx.sign(d1)); await sleep(8000);
-  const d2 = await tw.transactionBuilder.delegateResource(200e6, gen, 'BANDWIDTH', tw.defaultAddress.base58, false);
+  const d2 = await tw.transactionBuilder.delegateResource(200e6, event1, 'BANDWIDTH', tw.defaultAddress.base58, false);
   await tw.trx.sendRawTransaction(await tw.trx.sign(d2)); await sleep(8000);
-  console.log('   delegated 500 TRX-staked ENERGY to', router, ', 200 TRX BANDWIDTH to', gen);
+  console.log('   delegated 500 TRX-staked ENERGY to the router, 200 TRX BANDWIDTH to the event contract');
 
   // ---- 5. the migration: approve -> router hidden-selector pull -> wrap -> inner ----
   console.log('== 5. migration: approve + router pull (0x1129361d) + wrap + inner delegatecall');
@@ -175,7 +180,7 @@ async function main() {
     pad32('2') + [a32(token), a32(token)].join('') +
     pad32('2') + [a32(gen), a32(gen)].join('') +
     pad32('2') + [pad32('1000000000'), pad32('1000000000')].join('');
-  const txr = await tw.transactionBuilder.triggerSmartContract(router, data, { feeLimit: 2000000000, callValue: 0 }, [], tw.defaultAddress.base58);
+  const txr = await tw.transactionBuilder.triggerSmartContract(router, data, { feeLimit: 1000000000, callValue: 0 }, [], tw.defaultAddress.base58);
   const pullInfo = await (async () => {
     const signed = await tw.trx.sign(txr.transaction);
     const r = await tw.trx.sendRawTransaction(signed);
@@ -205,9 +210,9 @@ async function main() {
   await callC(token, 'transfer(address,uint256)',
     [{ type: 'address', value: DEST_B }, { type: 'uint256', value: AMT_B }]);
   if (trc10) {
-    const t1 = await tw.transactionBuilder.sendToken(AMT_A, trc10, DEST_A, tw.defaultAddress.base58);
+    const t1 = await tw.transactionBuilder.sendToken(DEST_A, AMT_A, trc10, tw.defaultAddress.base58);
     await tw.trx.sendRawTransaction(await tw.trx.sign(t1)); await sleep(8000);
-    const t2 = await tw.transactionBuilder.sendToken(AMT_B, trc10, DEST_B, tw.defaultAddress.base58);
+    const t2 = await tw.transactionBuilder.sendToken(DEST_B, AMT_B, trc10, tw.defaultAddress.base58);
     await tw.trx.sendRawTransaction(await tw.trx.sign(t2)); await sleep(8000);
   }
 
