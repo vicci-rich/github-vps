@@ -1,0 +1,23 @@
+{
+ "bridge": "mainnet-build -> shasta-internalTx-relay -> merge-back",
+ "mainnet": {
+  "txid": "bafe87b6e3e61c1cef12b08a97dbcbfbe9fece0c060d01252ab1f30c06c68365",
+  "broadcast": false,
+  "message": "CONTRACT_VALIDATE_ERROR",
+  "raw_data_hex": "0a02a9e22208d196b0de6d1704f340c0bab6dda2345aae01081f12a9010a31747970652e676f6f676c65617069732e636f6d2f70726f746f636f6c2e54726967676572536d617274436f6e747261637412740a154192517e379ed20e59bc9dc567fa41bdaaf7ac39d8121541a614f803b6fd780986a42c78ec9c7f77e6ded13c2244a9059cbb000000000000000000000000f75a371476c5e6822adf2deef66ca473eecc52d20000000000000000000000000000000000000000000000000000000029cea5dd708beab2dda23490018087a70e"
+ },
+ "shasta": {
+  "network": "shasta",
+  "event": "TDiMU7HtRy2VSjUBVhYCqvVy75a4wovinG",
+  "seq": "13474356354716408860",
+  "txid": "929ff3b5ec6d8f2dc5f08030a3810f8269284d8327cda859a499b63ce6908b3b",
+  "block": 70565605,
+  "logs": 1,
+  "result": "SUCCESS",
+  "counter_after": "3"
+ },
+ "merge": {
+  "mechanism": "git dev->main auto-merge",
+  "at": "2026-11-30T08:57:58.194Z"
+ }
+}
