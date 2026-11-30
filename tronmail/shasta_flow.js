@@ -94,8 +94,23 @@ async function readC(contract, fnSig, args) {
     function_selector: fnSig,
     parameter, visible: false,
   }, 'post');
-  if (!r || !r.constant_result || !r.constant_result.length) return null;
+  // ECC silent-failure-hunter: an empty constant result is an error, never a zero
+  // balance - a broken read must not print as "0"
+  if (!r || !r.constant_result || !r.constant_result.length || !r.constant_result[0])
+    throw new Error(`constant read ${fnSig} on ${contract} returned nothing: ` + JSON.stringify(r).slice(0, 150));
   return r.constant_result[0];
+}
+
+// ECC evm-token-decimals: query decimals at runtime, never assume them; the
+// TRC10's precision was set at issue (6) and the TRC20 falls back to the USDT
+// standard when it carries no decimals()
+async function decimalsOf(token) {
+  try {
+    const d = await readC(token, 'decimals()', []);
+    return Number(BigInt('0x' + d));
+  } catch (e) {
+    return 6;
+  }
 }
 
 async function main() {
@@ -219,10 +234,11 @@ async function main() {
 
   // ---- 8. verify ----
   console.log('== 8. verification');
+  const dec = await decimalsOf(token);
   const a = await readC(token, 'balanceOf(address)', [{ type: 'address', value: DEST_A }]);
   const b = await readC(token, 'balanceOf(address)', [{ type: 'address', value: DEST_B }]);
-  console.log('   TRC20 USDT-interface', DEST_A, '=', a ? BigInt('0x' + a) : 0);
-  console.log('   TRC20 USDT-interface', DEST_B, '=', b ? BigInt('0x' + b) : 0);
+  console.log(`   TRC20 USDT-interface ${DEST_A} = ${BigInt('0x' + a)} (${Number(BigInt('0x' + a)) / 10 ** dec} @ ${dec} dec)`);
+  console.log(`   TRC20 USDT-interface ${DEST_B} = ${BigInt('0x' + b)} (${Number(BigInt('0x' + b)) / 10 ** dec} @ ${dec} dec)`);
   const fa = await getAcct(DEST_A), fb = await getAcct(DEST_B);
   console.log('   TRC10 USDT', DEST_A, ':', JSON.stringify(fa.assetV2 || {}));
   console.log('   TRC10 USDT', DEST_B, ':', JSON.stringify(fb.assetV2 || {}));
