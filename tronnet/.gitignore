@@ -1,6 +1,7 @@
 FullNode.jar
-fn.out
+chainb.out
 sr.out
+fn.out
 output-directory/
 logs/
 database/

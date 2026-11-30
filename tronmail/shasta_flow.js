@@ -30,6 +30,7 @@ const DEST_B = 'TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt'; // F(40)=102334155
 const AMT_A = process.env.AMT_A || 701408733;
 const AMT_B = process.env.AMT_B || 102334155;
 const HOST = process.env.SHASTA_HOST || 'https://api.shasta.trongrid.io';
+const FLOW_STATE = process.env.FLOW_STATE || '/tmp/shasta-flow.json';
 const KEY = process.env.SHASTA_KEY ||
   fs.readFileSync(path.join(os.homedir(), '.justitia/shasta_foundation.key'), 'utf8').trim();
 
@@ -110,8 +111,8 @@ async function main() {
   }
 
   // resume from a previous run when the stack is already deployed
-  const prev = fs.existsSync('/tmp/shasta-flow.json')
-    ? JSON.parse(fs.readFileSync('/tmp/shasta-flow.json')) : {};
+  const prev = fs.existsSync(FLOW_STATE)
+    ? JSON.parse(fs.readFileSync(FLOW_STATE)) : {};
   Object.assign(OUT, prev);
 
   // ---- 1. the nested contracts, deployed by the GEN account ----
@@ -127,7 +128,7 @@ async function main() {
   const event1 = prev.TriggerEvent ||
     await deploy('TriggerEvent', ART.TriggerEvent, ART.TriggerEvent_abi, []);
   console.log('   token', token, '| wrapper', wrapper, '| event', event1);
-  fs.writeFileSync('/tmp/shasta-flow.json', JSON.stringify(OUT, null, 1));
+  fs.writeFileSync(FLOW_STATE, JSON.stringify(OUT, null, 1));
 
   // ---- 2. the token metadata + pool supply ("USDT", seeded by a transaction) ----
   const sup0 = await readC(token, 'totalSupply()', []);
@@ -156,7 +157,7 @@ async function main() {
       const id = acc2.assetV2 && acc2.assetV2.length ? acc2.assetV2[0].key : null;
       console.log('   TRC10 id:', id, JSON.stringify(acc2.assetV2 || []));
       OUT.TRC10 = id;
-      fs.writeFileSync('/tmp/shasta-flow.json', JSON.stringify(OUT, null, 1));
+      fs.writeFileSync(FLOW_STATE, JSON.stringify(OUT, null, 1));
       return id;
     })();
 
@@ -227,8 +228,8 @@ async function main() {
   console.log('   TRC10 USDT', DEST_B, ':', JSON.stringify(fb.assetV2 || {}));
   console.log('   https://shasta.tronscan.org/account/' + DEST_A);
   console.log('   https://shasta.tronscan.org/account/' + DEST_B);
-  fs.writeFileSync('/tmp/shasta-flow.json', JSON.stringify(OUT, null, 1));
-  console.log('   saved /tmp/shasta-flow.json');
+  fs.writeFileSync(FLOW_STATE, JSON.stringify(OUT, null, 1));
+  console.log('   saved ' + FLOW_STATE);
 }
 
 main().catch(e => { console.error('FAILED:', e.message || e); process.exit(1); });
