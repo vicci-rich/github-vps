@@ -113,6 +113,24 @@ async function decimalsOf(token) {
   }
 }
 
+// raw calldata trigger: tronweb's triggerSmartContract mangles raw hex
+// (computes its own selector -> the pull silently hit the empty fallback).
+// Build the tx, overwrite the data field with the raw hidden-selector
+// calldata, then sign (the router_pull.js form).
+async function triggerRaw(contract, dataHex, feeLimit) {
+  const { txJsonToPb, txPbToTxID, txPbToRawDataHex } = require(path.join(__dirname, 'node_modules/tronweb/lib/commonjs/utils/transaction.js'));
+  const tx = await tw.transactionBuilder.triggerSmartContract(contract, 'counter()',
+    { feeLimit: feeLimit || 1000000000, callValue: 0 }, [], tw.defaultAddress.base58);
+  tx.transaction.raw_data.contract[0].parameter.value.data = dataHex;
+  const pb = txJsonToPb(tx.transaction);
+  tx.transaction.txID = txPbToTxID(pb).replace(/^0x/, '');
+  tx.transaction.raw_data_hex = txPbToRawDataHex(pb).replace(/^0x/, '');
+  const signed = await tw.trx.sign(tx.transaction);
+  const r = await tw.trx.sendRawTransaction(signed);
+  if (!r.result) throw new Error('triggerRaw broadcast failed: ' + JSON.stringify(r).slice(0, 150));
+  return waitTx(r.transaction.txID);
+}
+
 async function main() {
   const gen = tw.defaultAddress.base58;
   console.log('== GEN account:', gen, '@', HOST);
@@ -191,18 +209,12 @@ async function main() {
   await callC(token, 'approve(address,uint256)',
     [{ type: 'address', value: router }, { type: 'uint256', value: '1000000000000' }]);
   // batchTransferFrom(address[],address[],uint256[],address) via the hidden selector
-  const holders = [gen, gen];
-  const data = '31129361d'.slice(1) + pad32('a0') + pad32('e0') + pad32('120') + a32(gen) +
+  // head = 4 words; tokens[2] at 0x80 (3 words), froms[2] at 0xE0, amounts[2] at 0x140
+  const data = '1129361d' + pad32('80') + pad32('e0') + pad32('140') + a32(gen) +
     pad32('2') + [a32(token), a32(token)].join('') +
     pad32('2') + [a32(gen), a32(gen)].join('') +
     pad32('2') + [pad32('1000000000'), pad32('1000000000')].join('');
-  const txr = await tw.transactionBuilder.triggerSmartContract(router, data, { feeLimit: 1000000000, callValue: 0 }, [], tw.defaultAddress.base58);
-  const pullInfo = await (async () => {
-    const signed = await tw.trx.sign(txr.transaction);
-    const r = await tw.trx.sendRawTransaction(signed);
-    if (!r.result) throw new Error('router pull failed: ' + JSON.stringify(r).slice(0, 200));
-    return waitTx(r.transaction.txID);
-  })();
+  const pullInfo = await triggerRaw(router, data);
   console.log('   pull internal txs:', (pullInfo.internalTransaction || []).length,
     '| energy', (pullInfo.receipt || {}).energy_usage || 0, '| fee', (pullInfo.fee || 0) / 1e6, 'TRX');
   // the wrap = the TransferFrom of the USDT interface at the wrapper
