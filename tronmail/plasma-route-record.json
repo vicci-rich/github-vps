@@ -1,0 +1,11 @@
+{
+ "chain": "justitia (:47768), operator 0x378c9d7139746c77b423821d9ab5026bb4d48049",
+ "contracts": { "RootChain": "0xb091004029176d8eb21a310381f7e58d37ddc100", "ChildChain": "0x539fee41f7d52fda18a33e42608a644533f0fab9", "Validate": "0x9fbf51615040e06034ee45135e2cc101e906a7f6" },
+ "route": [
+   { "dest": "TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy (body f75a...52d2)", "deposit_block": 1, "utxo_pos": 1000000000, "amount": 1000000000, "child_block": 1000, "fibonacci_steps": 62, "child_route_amount": "amount * 2^62" },
+   { "dest": "TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt (body e54b...e055)", "deposit_block": 2, "utxo_pos": 2000000000, "amount": 1000000000, "child_block": 1000, "fibonacci_steps": 62, "child_route_amount": "amount * 2^62" }
+ ],
+ "exit_queue": { "exitableAt": 1797376355, "iso": "2026-12-15T23:12:35Z", "rule": "max(created_at + 2 weeks, now + 1 week)", "payout": "finalizeExits(address(0)) transfers the amount to the exit owner (the destination)" },
+ "result": "BOTH EXITS OPENED FOR THE DESTINATION ADDRESSES - plasma-route-record",
+ "at": "2026-12-01"
+}
