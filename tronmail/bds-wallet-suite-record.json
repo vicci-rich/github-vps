@@ -1,0 +1,16 @@
+{
+ "suite": "bds-tron stest WalletExchange001 (the two-pool TRC10 exchange) against chainA (:8090 gRPC 50051)",
+ "accounts": { "key1": "THph9K2M2nLvkianrMGswRhz5hjSA9fuH7 (funded 50,000 TRX)", "key2": "TV75jZpdmP2juMe1dRwGrwpV6AMU6mr1EU (funded 50,000 TRX)" },
+ "results": {
+  "test1CreateUsedAsset": "PASSED (two TRC10 assets issued)",
+  "test2CreateExchange": "PASSED (exchange created, pools 10,000 / 100,000)",
+  "test3ListExchange": "PASSED",
+  "test4InjectExchange": "PASSED (+100 / +1,000)",
+  "test5WithdrawExchange": "PASSED (-200 / -2,000)",
+  "test6TransactionExchange": "FAILED - node rejects it: Manager.pushTransaction throws 'ExchangeTransactionContract is rejected' (framework/.../db/Manager.java:898); the exchange trade is disabled in java-tron 4.8.2.4",
+  "test7GetExchangeListPaginated": "PASSED"
+ },
+ "onchain_state": "exchange 1: first_token 1000002 = 9900, second_token 1000003 = 99000 (the exact create+inject-withdraw arithmetic)",
+ "conclusion": "the wallet layer works on chainA; the trade actuator is removed from this java-tron, so the two pools are lifecycle-complete but not swappable - no configuration can re-enable a hard-coded rejection",
+ "at": "2026-12-01"
+}
