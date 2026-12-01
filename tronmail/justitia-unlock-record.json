@@ -1,0 +1,16 @@
+{
+ "chain": "justitia (fork, :47768)", "contracts": {
+   "JustitiaRight (JR)": "0xbd770416a3345f91e4b34576cb804a576fa48eb1",
+   "Voting": "0x5a443704dd4b594b382c22a083e2bd3090a6fef3"
+ },
+ "notes": "JR owner()=0x0 (system-deployed genesis): the owner-gated lock()/unlock() can never fire; the open paths are lockCount/unlockCount, ApplyToCandidate (locks the pledge) and VoteAdjustment (unlockCount)",
+ "cycle": {
+   "mint": "issueJR -> GEN 2000, DEST_A 1000, DEST_B 1000",
+   "lock": "ApplyToCandidate(DEST_A, 500) -> isCandidate=1, DEST_A reside 1000->500, totalPledge 1302",
+   "vote_lock": "Votting(DEST_A, 200) from GEN -> GEN reside 2000->1800, totalPledge 1502",
+   "unlock": "VoteAdjustment(DEST_A, 200) -> unlockCount -> GEN reside 1800->2000, totalPledge 1302",
+   "final": "DEST_A JR=1000, DEST_B JR=1000, GEN unlocked reside=2000"
+ },
+ "result": "UNLOCK VERIFIED",
+ "at": "2026-12-01"
+}
