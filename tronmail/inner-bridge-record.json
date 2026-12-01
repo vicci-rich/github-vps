@@ -1,0 +1,19 @@
+{
+ "bridge": "nested Setter/Getter/ContractInnerContract",
+ "chainA": {
+  "wrapper": "TUdznSjtm6fNVED6aF7bmRkUhrgGCNmmtC",
+  "inner_value": "777000111",
+  "host": "http://127.0.0.1:8090",
+  "token": "TFFcbxMkDAJQ8GEh4Q4R3LveVfaUJuGsX2"
+ },
+ "chainB": {
+  "wrapper": "TML1PsNFNPzesbW6x4ay6MJbs6jo7ASQL7",
+  "inner_value": "777000111",
+  "host": "http://127.0.0.1:9090",
+  "token": "TYLsA4mbqXdPMVQNZXjwQi8qQ7z8DDspG5"
+ },
+ "merge": {
+  "mechanism": "git dev->main auto-merge",
+  "at": "2026-12-01T03:54:37.665Z"
+ }
+}
