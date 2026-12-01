@@ -1,0 +1,14 @@
+{
+ "chain": "justitia (:47768)",
+ "usdt_token": "JR (JustitiaRight) 0xbd770416a3345f91e4b34576cb804a576fa48eb1",
+ "router": "0x4bc98daae258f6568457008ac3cba974bbb38d8a (hidden selector 1129361d)",
+ "pulls": [
+  { "tx": "0x2a712c6ec43c22ec...", "block": 866, "to": "f75a371476c5e6822adf2deef66ca473eecc52d2 (TYX5)", "amount": 300,
+    "internal_log": "Transfer @ 0xbd7704..8eb1 from a94f..bf0b -> f75a..52d2 value 300 (topic0 ddf252ad)" },
+  { "tx": "0x914c0599c68df28a...", "block": 868, "to": "e54b5010a1d1a1493000231e238ea69d895fe055 (TWsbx)", "amount": 300,
+    "internal_log": "Transfer @ 0xbd7704..8eb1 from a94f..bf0b -> e54b..e055 value 300 (topic0 ddf252ad)" }
+ ],
+ "balances_after": { "GEN": { "balance": 1400, "reside": 1400 }, "TYX5": { "balance": 1300, "reside": 800 }, "TWsbx": { "balance": 1300, "reside": 1300 } },
+ "note": "TYX5's reside = 800 because its earlier candidate pledge of 500 is still locked (lockCount via ApplyToCandidate) - the unlock path is VoteAdjustment, as executed",
+ "at": "2026-12-01"
+}
