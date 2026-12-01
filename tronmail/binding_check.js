@@ -62,6 +62,24 @@ async function acct(tw, addr) {
     log(`${name}: destinations hold the migrated tokens`, a > 0n && b > 0n, `TYX5=${a} TWsbx=${b} (raw)`);
   }
 
+  console.log('== assetV2 -> TRC20 (the wrapper endpoint is the USDT address)');
+  const ep = await readC(A.tw, A.st.TokenWrapper, 'getToken()', []);
+  log('wrapper endpoint is the USDT address', ep !== null && A.tw.address.fromHex('41' + ep.toString(16).padStart(40, '0')) === A.st.ForkToken, ep !== null ? A.tw.address.fromHex('41' + ep.toString(16).padStart(40, '0')) : '?');
+  const wa = await acct(A.tw, A.st.TokenWrapper);
+  const w10 = (wa.assetV2 || []).reduce((s, e) => s + (e.key === '1000001' ? Number(e.value) : 0), 0);
+  log('the wrapper holds the assetV2 (TRC10) leg', w10 >= 200000000, `TRC10 1000001 = ${w10}`);
+
+  console.log('== plasma (the TRC20 is the pledge asset)');
+  const pooled = await readC(A.tw, A.st.TokenWrapper, 'total()', []);
+  log('the wrapper pool holds the pledge', pooled !== null && pooled > 0n, `pool total = ${pooled}`);
+
+  console.log('== the pig (the migrated USDT as the marketplace entry)');
+  try {
+    const pig = JSON.parse(fs.readFileSync(path.join(__dirname, 'pig-record.json')));
+    const tot = await readC(A.tw, pig.pig, 'totalSupply()', []);
+    log('the pig is registered in the marketplace', tot !== null && tot >= 1n, `pig ${pig.pig} totalSupply=${tot} breed=${pig.breed}`);
+  } catch (e) { log('the pig record', false, e.message); }
+
   console.log(`\n== BINDING ${ok ? 'HOLDS' : 'BROKEN'}`);
   fs.writeFileSync(path.join(__dirname, 'binding-report.json'),
     JSON.stringify({ bound: ok, at: new Date().toISOString(), gen, inner: { chainA: iA && iA.toString(), chainB: iB && iB.toString() } }, null, 1));
