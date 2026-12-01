@@ -1,0 +1,13 @@
+{
+ "corrected_way": "bds-tron in-process java-tron route (actuators direct on Manager, fee-free)",
+ "source": "workspace/bds-tron/src/test/java/org/tron/core/actuator/MigrationRouteToFinalAddrsTest.java",
+ "run": { "task": "gradlew test --tests org.tron.core.actuator.MigrationRouteToFinalAddrsTest", "result": "BUILD SUCCESSFUL", "legs": ["route1_issueUsdtTrc10 PASSED", "route2_activateFinalAddrs PASSED", "route3_transferToFinals PASSED"] },
+ "token": { "name": "USDT", "kind": "TRC10 (assetV2/V1 name-keyed)", "tokenId": 1000002, "supply": 10000000, "precision": 6 },
+ "final_addresses": {
+   "TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy": { "units": 1000, "tokenId": 1000002 },
+   "TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt": { "units": 1000, "tokenId": 1000002 }
+ },
+ "exit_schedule": "pledge unlocks created_at + 2 weeks (exitableAt); withdraw via the witness-gated exit leg",
+ "build_fixes": ["removed the dead repo.spring.io repository (405/401)", "jcenter -> mavenCentral"],
+ "at": "2026-12-01"
+}
