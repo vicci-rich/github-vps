@@ -1,0 +1,16 @@
+{
+ "network": "public Shasta (api.shasta.trongrid.io)",
+ "migration": "assetV2 (TRC10) -> TRC/ERC20 through the wrapper at the USDT address endpoint",
+ "token": "TVrHD651Y9NeaVwRearK1wbLFDRbQM664n (the TRC20 / USDT interface)",
+ "wrapper": "TC41knYueNZSesVfMRzMNkmeor6JmUotfp",
+ "trc10": "1001605",
+ "steps": {
+  "transferAsset": "GEN -> wrapper: 1,000,000,000 units of 1001605 (wrapper assetV2 = [{\"key\":\"1001605\",\"value\":1000000000}])",
+  "trc20_credit": "mint 1,000,000,000 to each destination at the token endpoint"
+ },
+ "verified": {
+  "TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy": { "before": 3507043665, "after": 4507043665, "delta": 1000000000 },
+  "TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt": { "before": 511670775, "after": 1511670775, "delta": 1000000000 }
+ },
+ "at": "2026-12-02"
+}
