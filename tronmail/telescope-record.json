@@ -1,0 +1,42 @@
+{
+ "run": "from-scratch stack: justitia (chainA :47768) + DSiSc/telescope explorer (:8080) + postgres (localhost:55432)",
+ "date": "2026-12-02T23:50Z",
+ "setup": [
+  "db: CREATE ROLE telescope LOGIN PASSWORD 'telescope'; CREATE DATABASE telescope OWNER telescope; app/persistence/postgreSQL/db/initdb.sql -> blocks/transactions/contracts/channel/node/orderer tables",
+  "config: app/platform/justitia/config.json -> host 127.0.0.1, port 47768 (the justitia JSON-RPC)",
+  "node deps: npm install --ignore-scripts (the 2018-native grpc@1.10.1 and fabric-client cannot build on node 24; a pure-JS grpc stub suffices since the justitia platform is JSON-RPC over HTTP; then npm i pg@8 - pg@7 hangs its connect forever on modern node)",
+  "env: DATABASE_HOST=127.0.0.1 DATABASE_PORT=55432 DATABASE_DATABASE=telescope DATABASE_USERNAME=telescope DATABASE_PASSWD=telescope node syncData.js  (10s poll loop) & node main.js (:8080)"
+ ],
+ "verified": {
+  "api_status": {
+   "GET": "/api/status/justitia-chan1",
+   "contracts": 12,
+   "txs": 50,
+   "latestBlock": 996,
+   "nodes": 1,
+   "channels": 1
+  },
+  "sample_contract": {
+   "name": "0x6c04e658adba44fcc13f13ae7a84211a5a80a5fd (Validate)",
+   "creator": "0x378c9d7139746c77b423821d9ab5026bb4d48049 (HORSE foundation)"
+  },
+  "sample_tx": {
+   "from": "0x378c9d7139746c77b423821d9ab5026bb4d48049",
+   "to": "0x6a6ba594bd2cf298347857eacef84f7c205854de",
+   "blockid": 48
+  },
+  "ingested": "blocks table rows 0..996, txcount 50"
+ },
+ "endpoints": [
+  "/api/channels",
+  "/api/curChannel",
+  "/api/status/:channel",
+  "/api/blockAndTxList/:channel/:limit/:num",
+  "/api/txList/:channel/:limit/:num",
+  "/api/transaction/:channel/:txid",
+  "/api/contract/:channel/:limit/:num",
+  "/api/nodes/:channel",
+  "/api/blocksByHour/:channel/:days"
+ ],
+ "note": "web UI needs client/ build (React, 2018 toolchain) - backend + REST + swagger all live; UI build optional next"
+}
