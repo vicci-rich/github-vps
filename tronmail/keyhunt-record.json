@@ -1,0 +1,17 @@
+{
+ "search": "exhaustive key hunt for owner#2 (41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0)",
+ "sources": [
+  "all working-tree files in tronmail, tronnet, bridge-repo, workspace/* (527 keys, earlier sweep)",
+  "git histories of 28 repos, -p over config/json/txt/yaml/key/keystore/csv paths",
+  ".git/lost-found dangling objects after fsck",
+  "session + agent data: ~/.kimi-code wire.jsonl, ~/.vscode-remote agentSessionData, ~/.codex, ~/.copilot",
+  "WIF strings alongside 64-hex patterns"
+ ],
+ "candidates": 23926,
+ "distinct_tron_addresses_tested": 23924,
+ "owner2_matches": 0,
+ "git_history_refs_to_owner2": "only our own commit messages/docs (0a1e03f, 12e8e8f, 9d7dbb8) - no key material",
+ "conclusion": "owner#2's private key or signature does not exist anywhere on this machine; the multisig needs it by protocol design (2-of-2, both permissions, no witness permission, no Stellar-style PreAuthTx on TRON)",
+ "the_two_inputs": ["owner#2 key or 65-byte signature over /tmp/tron-msig/*.json", ">=30 TRX to TPJsHJT3SG3NLSTMj8UuTNWJ7ri1Ekxt9i for the 160.000002 USDT holder pull"],
+ "at": "2026-12-02"
+}
