@@ -68,6 +68,33 @@ PY
 echo "== deploy the role stack"
 python3 deploy_stack.py | tail -12
 
+echo "== governance (JR resources + SR application + vote)"
+python3 - <<'PY'
+import sys
+sys.path.insert(0, "/workspaces/github-vps/tronmail")
+import driver
+from driver import call, rpc, sel, w, set_key
+import ecdsa
+set_key(open("/home/codespace/.justitia/foundation.key").read().strip())
+JR="0xbd770416a3345f91e4b34576cb804a576fa48eb1"
+VOT="0x5a443704dd4b594b382c22a083e2bd3090a6fef3"
+SR="bf3ccc4e6339e9892387e4fe90b9c56583658e81"
+GEN="a94f5374fce5edbc8e2a8697c15331677e6ebf0b"
+gen_sk=ecdsa.SigningKey.from_string(bytes.fromhex("45a915e4d060149eb4365960e6a7a45f334393093061116b197e3240065ff2d8"),curve=ecdsa.SECP256k1)
+def evv(to,data):
+    r=rpc("eth_call",[{"to":to,"data":data},"latest"])
+    r=(r.get("result") if isinstance(r,dict) else "0x") or "0x"
+    return int(r,16) if r.startswith("0x") and len(r)>=66 else 0
+bal=lambda a: evv(JR,"0x"+sel("balanceOf(address)")+"0"*24+a)
+pledge=lambda: evv(VOT,"0x"+sel("totalPledge()"))
+call(JR,"0x"+sel("issueJR(address,uint256)")+"0"*24+GEN+w(2000))
+call(JR,"0x"+sel("issueJR(address,uint256)")+"0"*24+SR+w(2000))
+call(VOT,"0x"+sel("ApplyToCandidate(address,uint256,string,string)")+"0"*24+SR+w(500)
+     +w(0x80)+w(0xc0)+w(0x80)+w(0x60)+w(0x60+0x40)+w(5)+"73727761"+w(0x60+0x48)+w(6)+"6d6f6e6b6579"+w(0))
+call(VOT,"0x"+sel("Votting(address,uint256)")+"0"*24+SR+w(300), sk=gen_sk, frm=GEN)
+print("   governance: GEN JR %d, SR JR %d, totalPledge %d" % (bal(GEN), bal(SR), pledge()))
+PY
+
 echo "== the one block migration"
 python3 migrate.py | tail -12
 

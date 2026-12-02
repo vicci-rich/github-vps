@@ -108,6 +108,9 @@ def deploy(code, args=b""):
     nonce = nonce_of(FROM)
     h = send(sign_tx(nonce, b"", 0, bytes.fromhex(code[2:] if code.startswith("0x") else code)+args))
     r = wait(h)
+    if r is None:
+        raise RuntimeError("deploy: no receipt for %s; sent=%s pending=%s" % (
+            h, send and json.dumps(h)[:120] or "n/a", json.dumps(rpc("eth_getTransactionByHash", [h]))[:200]))
     return r["contractAddress"], h, r
 
 def call(to, data, value=0, gas=3000000, sk=None, frm=None):

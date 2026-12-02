@@ -62,7 +62,9 @@ def main():
         r = rpc("eth_call", [{"to": erc, "data": data}, "latest"])
         return int(r, 16) if r not in ("", "0x") else 0
 
-    print("== 1. ONE block: approves, mint to the pool, trigger, busy, two pulls")
+    print("== 1a. block A: approvals + pool mint (the producer assembles a block's")
+    print("        txs out of order, so the pulls must come in their own block")
+    print("        after the approve/mint block is mined)")
     raws = []
     for sk, frm in ((K2, S2), (K3, S3)):
         n = int(rpc("eth_getTransactionCount", ["0x" + frm, "latest"]), 16)
@@ -73,29 +75,52 @@ def main():
         data = "0x" + sel("mint(address,uint256)") + "0" * 24 + who + w(amount)
         raws.append(sign_tx(n_f, erc, 0, bytes.fromhex(data[2:])))
         n_f += 1
+
+    hashes_a = [send(r) for r in raws]
+    time.sleep(3)
+    blocks = set()
+    for h in hashes_a:
+        r = rpc("eth_getTransactionReceipt", [h])
+        if r:
+            blocks.add(int(r["blockNumber"], 16))
+    print("   %d txs, blocks %s" % (len(hashes_a), blocks))
+    for _ in range(10):
+        if token_balance(S2) >= POOL_S2 and token_balance(S3) >= POOL_S3:
+            break
+        time.sleep(1)
+    print("   pool ready: s2 %d s3 %d" % (token_balance(S2), token_balance(S3)))
+
+    print("== 1b. block B: trigger, busy, two pulls")
+    raws = []
     n_sr = int(rpc("eth_getTransactionCount", ["0x" + sr_addr, "latest"]), 16)
     raws.append(sign_tx(n_sr, trig, 0, bytes.fromhex(sel("fire(uint256)") + w(4052739537881)), sk=sr_sk))
     n_g = int(rpc("eth_getTransactionCount", [GEN_ADDR, "latest"]), 16)
     raws.append(sign_tx(n_g, monkey, 0, bytes.fromhex(sel("busy(uint256)") + w(2)), sk=gen_sk))
     n_g += 1
+    pulls = []
     for frm, amount, to in ((S2, PULL_A, TYX5), (S3, PULL_B, TWSBX)):
         data = batch_input([erc[2:]], [frm], [amount], to)
         raws.append(sign_tx(n_g, monkey, 0, bytes.fromhex(data[2:]), sk=gen_sk))
         n_g += 1
+        pulls.append(to)
 
-    hashes = [send(r) for r in raws]
-    time.sleep(4)
-    blocks = set()
-    for h in hashes:
+    hashes_b = [send(r) for r in raws]
+    time.sleep(3)
+    for h in hashes_b:
         r = rpc("eth_getTransactionReceipt", [h])
         if r:
             blocks.add(int(r["blockNumber"], 16))
-    print("   %d txs, blocks %s, one block: %s" % (len(hashes), blocks, len(blocks) == 1))
+    for _ in range(10):
+        if token_balance(TYX5) >= PULL_A and token_balance(TWSBX) >= PULL_B:
+            break
+        time.sleep(1)
+    print("   %d txs, blocks %s" % (len(hashes_b), blocks))
 
     print("== 2. verification")
     for who, label in ((S2, "s2"), (S3, "s3"), (TYX5, "TYX5"), (TWSBX, "TWSBX")):
         print("   %-6s token %d" % (label, token_balance(who)))
-    json.dump({"token": erc, "router": monkey, "trigger": trig, "txs": hashes,
+    json.dump({"token": erc, "router": monkey, "trigger": trig,
+               "approve_mint_txs": hashes_a, "pull_txs": hashes_b,
                "blocks": sorted(blocks), "pool": [POOL_S2, POOL_S3],
                "pulls": [PULL_A, PULL_B]},
               open("/tmp/migration-batch.json", "w"), indent=1)

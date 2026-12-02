@@ -29,7 +29,8 @@ F44, F40 = 701408733, 102334155        # the amounts cosign.js sends on mainnet
 
 
 def balance_of(token, who):
-    return int(ev(token, "0x" + sel("balanceOf(address)") + "0" * 24 + who), 16)
+    r = ev(token, "0x" + sel("balanceOf(address)") + "0" * 24 + who)
+    return int(r, 16) if r.startswith("0x") and len(r) >= 66 else 0
 
 
 def allowance(owner, spender):
@@ -86,10 +87,12 @@ def main():
     need -= take
     if need > 0:
         pulls_tyx5.append((S3, min(left_s3, need)))
+    before_a = balance_of(ERC20, TYX5)
+    before_b = balance_of(ERC20, TWSBX)
     h1, _ = router_pull(TYX5, pulls_tyx5)
-    wait_for(lambda: balance_of(ERC20, TYX5) >= 150 + target_tyx5, "TYX5 balance")
+    wait_for(lambda: balance_of(ERC20, TYX5) >= before_a + target_tyx5, "TYX5 balance")
     h2, _ = router_pull(TWSBX, [(S3, target_twsbx)])
-    wait_for(lambda: balance_of(ERC20, TWSBX) >= 250 + target_twsbx, "TWSBX balance")
+    wait_for(lambda: balance_of(ERC20, TWSBX) >= before_b + target_twsbx, "TWSBX balance")
     print("   pulled:", h1, h2)
 
     out = {}

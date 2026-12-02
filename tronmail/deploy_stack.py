@@ -47,6 +47,7 @@ def fork_token_bin():
 
 def main():
     import deploy as d
+    d.stage_sources()
     foundation = open(os.path.expanduser("~/.justitia/foundation.key")).read().strip()
     driver.set_key(foundation)
     port = os.environ.get("JUSTITIA_RPC", "http://127.0.0.1:47768")

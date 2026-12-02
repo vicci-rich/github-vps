@@ -1,0 +1,55 @@
+{
+ "what": "corrected one-pass deployment of the dapp (justitia chainA :47768), run 2026-12-02",
+ "runner": "tronmail/run_fork.sh (fresh chain -> fund roles -> deploy stack -> governance -> two-phase migration -> 62-game plasma -> final pull -> verify)",
+ "addresses": {
+  "BusyRouter": "0x6295ee1b4f6dd65047762f924ecd367c17eabf8f",
+  "MainnetTrigger": "0xec0e71ad0a90ffe1909d27dac207f7680abba42d",
+  "ERC20": "0x23ef06e29e55f232c71af002c6565b422c0970aa",
+  "TokenWrapper": "0xf0ed76c52918b9381ba66c39f623a2f181c09ac4",
+  "TriggerEvent1": "0xc49e14f20f53e7e7fc11ac32174f53de2a212169",
+  "TriggerEvent2": "0x093db7e4771f412941ef74b96cb6b9c196a7bea2",
+  "Validate": "0x6c04e658adba44fcc13f13ae7a84211a5a80a5fd",
+  "RootChain": "0x6a6ba594bd2cf298347857eacef84f7c205854de",
+  "ChildChain": "0x11923f7be32dfec6148ff957400d569260408870"
+ },
+ "governance": {
+  "totalPledge": 1602,
+  "sr": "0xbf3ccc4e6339e9892387e4fe90b9c56583658e81",
+  "isCandidate": 1,
+  "issueJR": {
+   "GEN": 2000,
+   "SR": 2000
+  },
+  "Votting": 300
+ },
+ "migration": {
+  "token": "0x23ef06e29e55f232c71af002c6565b422c0970aa",
+  "s2_after": 50,
+  "s3_after": 50,
+  "TYX5": 450,
+  "TWSBX": 350
+ },
+ "plasma": {
+  "games": 62,
+  "final_pull": {
+   "TYX5": 87,
+   "TWSBX": 13
+  }
+ },
+ "totals_verified": {
+  "TYX5": {
+   "token": 537
+  },
+  "TWSBX": {
+   "token": 363,
+   "JR": 62
+  }
+ },
+ "fixes": [
+  "deploy_stack.py: call stage_sources() before compile (sources staged from plasma/contracts + HorseMonkey.sol + stack.sol, not a stale /tmp/build)",
+  "driver.py: deploy() raises with the send/tx response instead of returning None",
+  "migrate.py: producer assembles a block's txs out of order -> migration split into block A (approve+mint, confirmed) and block B (trigger/busy/pulls) with in-block balance checks",
+  "fib_pull.py: balance_of tolerates the fork's empty 0x returns; waits are relative (before + target) instead of hard-coded minimums",
+  "run_fork.sh: governance stage (issueJR x2, ApplyToCandidate, Votting) added between the stack and the migration"
+ ]
+}
