@@ -1,0 +1,17 @@
+{
+ "jr": "TVGtowuJ4RdbSZnCSoxG5pjSJSEc79TQLb",
+ "wrapper": "TY5Lt1FVHvNd7SGVuuGwXga5pAYLZRyp7M",
+ "router": "TYBt1SiEN6tAUYxziNy7iKNdoy4wafetgi",
+ "swap": "TVD7iXNLuP8LoDu9179tfNKuzN7zoZ4Kxh",
+ "trigger": "TFxDgQVCrJ74yqhscbtKZ5GtMK7BeBhVcn",
+ "resources": "TLPhnZSSVJCXRnZtvLACqySPnDcxLeWEva",
+ "holder": "TPFAR5VsKi2QCMF9HfCpurv5wutWME5Xh4",
+ "delegator": "TVPD8MuuaJzJQfdJQiEfyuP4qZxy3i7PHC",
+ "balances": {
+  "trigger": "236",
+  "resources": "100",
+  "holder": "114",
+  "wrapper": "50"
+ },
+ "at": "2026-12-02T00:32:56.176Z"
+}
