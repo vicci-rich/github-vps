@@ -1,0 +1,13 @@
+{
+ "repo": "vicci-rich/usdt-bridge (private, main)",
+ "content": "tronmail/route_mainnet.js, tronmail/watch_and_route.js, bootstrap-bare.sh (workflow stays in github-vps: OAuth token lacks workflow scope for the new repo)",
+ "bare_runner": {
+   "bare": "/workspaces/usdt-bridge.git (git init --bare)",
+   "work_tree": "/workspaces/usdt-bridge-work",
+   "hook": "hooks/post-receive: on refs/heads/main -> git checkout -f -> cd tronmail -> node route_mainnet.js (MODE=pull)",
+   "tested": "push -> checkout at 9550fc9 -> '[bds-runner] MAINNET_KEY not set - route armed but idle'",
+   "fire": "export MAINNET_KEY=<funded signer key> before the push (or set it in the hook env)"
+ },
+ "codespace": "blocked here: gh needs the 'codespace' OAuth scope (HTTP 403). One-click: https://codespace.new/vicci-rich/usdt-bridge ; or 'gh auth refresh -h github.com -s codespace' then 'gh codespace create -R vicci-rich/usdt-bridge'",
+ "at": "2026-12-02"
+}
