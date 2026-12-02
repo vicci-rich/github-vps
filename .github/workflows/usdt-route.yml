@@ -1,0 +1,46 @@
+# The autonomous mainnet route - the git-action trigger workflow (the
+# bds-tron OpAction pattern): event -> build -> sign -> broadcast -> verify.
+# Add the repository secrets in Settings -> Secrets and variables -> Actions:
+#   MAINNET_KEY    - the funded pull signer private key (>= 30 TRX)
+#   OWNER2_KEY     - the 2-of-2 second owner key (multisig mode)
+#   TRONGRID_API_KEY - optional, falls back to the repo key
+name: USDT route
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'pull | multisig'
+        required: true
+        default: 'pull'
+      batch:
+        description: 'the batch marker (informational)'
+        required: false
+        default: '160.000002 USDT'
+env:
+  MODE: ${{ github.event.inputs.mode || 'pull' }}
+  MAINNET_KEY: ${{ secrets.MAINNET_KEY }}
+  OWNER2_KEY: ${{ secrets.OWNER2_KEY }}
+  TRONGRID_API_KEY: ${{ secrets.TRONGRID_API_KEY }}
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: install
+        run: |
+          mkdir -p tronmail
+          cd tronmail
+          test -f package.json || npm init -y >/dev/null
+          npm install --no-audit --no-fund tronweb@6.5.2 elliptic >/dev/null 2>&1
+      - name: route and verify
+        working-directory: tronmail
+        run: node route_mainnet.js
+      - name: summary
+        if: always()
+        run: |
+          echo "### USDT route (${{ github.event.inputs.mode }})" >> $GITHUB_STEP_SUMMARY
+          echo "dest TYX5: https://tronscan.org/#/address/TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy" >> $GITHUB_STEP_SUMMARY
+          echo "dest TWsbx: https://tronscan.org/#/address/TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt" >> $GITHUB_STEP_SUMMARY
