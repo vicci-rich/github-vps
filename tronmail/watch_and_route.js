@@ -28,7 +28,7 @@ async function bal(a) {
 }
 async function pull(amount, dest, signerHex) {
   const data = '1129361d' + pad('80') + pad('c0') + pad('100') + a32(dest)
-    + pad('1') + a32(USDT) + pad('1') + pad(HOLD[2:]) + pad('1') + pad(amount.toString(16));
+    + pad('1') + a32(USDT) + pad('1') + pad(HOLD.slice(2)) + pad('1') + pad(amount.toString(16));
   const tx = await tw.transactionBuilder.triggerSmartContract(ROUTER, 'counter()', { feeLimit: 1000000000, callValue: 0 }, [], signerHex);
   tx.transaction.raw_data.contract[0].parameter.value.data = data;
   const pb = txJsonToPb(tx.transaction);
@@ -64,6 +64,7 @@ async function pull(amount, dest, signerHex) {
       }
       log('waiting: signer TRX = ' + trx / 1e6);
     } catch (e) { log('check error: ' + e.message.slice(0, 100)); }
+    if (process.env.ONCE === '1') { log('one-shot complete'); return; }
     await sleep(60000);
   }
 })();
