@@ -1,0 +1,27 @@
+{
+ "reference_tx": {
+  "txid": "f85d6794bf404c1bd8964460554295d6a43a6c188c1df17ea50e3c3d4c5d9358",
+  "network": "mainnet", "block": 88498784,
+  "owner": "TNviBTAmdtQC95oGA4YcWjmnVM19FLPQ4F (the trigger/gen)",
+  "contract": "TQMvFCNyhnCEDBeQ6fGPzLGddzaRw6cso6 (the router)",
+  "selector": "1129361d", "tokens": ["TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t (USDT)"],
+  "froms": ["TPkTYFxn7nCrQHmygTZBKvaoWtrF4J5adH"], "amounts": [215049999],
+  "to": "TNviBTAmdtQC95oGA4YcWjmnVM19FLPQ4F",
+  "receipt": { "result": "SUCCESS", "energy_usage": 69356, "net_usage": 604 },
+  "log": "Transfer (ddf252ad) at the USDT contract",
+  "holder_after": "balance 1e-06, allowance 0 (a one-shot exact approval)"
+ },
+ "mirror": {
+  "chain": "chainA (:8090)", "token": "JR TUqXxdtBNMMxEWBKdrjcnja3WkPMGS79pR (the USDT address endpoint)",
+  "router": "TBWuQtN88atBUbS7LZRnFcsZYAMGBBrQpt (hidden 1129361d, ABI cleared)",
+  "pull": "batchTransferFrom([JR],[GEN],[215],[TWsbx body]) - feeLimit 1e9, energy delegated (500 TRX acquired) / isolated run",
+  "receipt": { "result": "SUCCESS", "energy_usage_total": 42483 },
+  "balances": { "GEN": "500 -> 285", "TWsbx-body": "0 -> 215" }
+ },
+ "notes": {
+  "feeLimit": "caps the granted energy (feeLimit=1 sun -> 0 granted -> OUT_OF_ENERGY); the reference uses a normal cap while delegated energy pays",
+  "bandwidth": "not delegated - the account's free 5000 bytes/day + dust TRX (a dust tx is also the only way to create the signer account before any delegation)",
+  "jr_scale": "JR supply 1000 units, so the reference's 215,049,999 micro-units mirror as 215 units"
+ },
+ "at": "2026-12-02"
+}
