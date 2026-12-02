@@ -11,6 +11,7 @@ const { txJsonToPb, txPbToTxID, txPbToRawDataHex } = require(path.join(__dirname
 const TICK = parseInt(process.env.TICK_MS || '1500', 10);
 const KEY = fs.readFileSync(path.join(__dirname, 'mainnet_signer.key'), 'utf8').trim();
 const tw = new TronWeb({ fullHost: 'https://api.trongrid.io', privateKey: KEY, headers: { 'TRON-PRO-API-KEY': '40ab038d-29ba-42fa-a6f1-6c47ab03898a' } });
+const M = 'api.trongrid.io';
 const USDT = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
 const ROUTER = 'TQMvFCNyhnCEDBeQ6fGPzLGddzaRw6cso6';
 const HOLD = '417a20677f668f1f092c6fd8c77af2c281ec0738c3';
@@ -60,10 +61,72 @@ async function fireRoute() {
   await fullCheck();
   log(`VERIFIED TYX5=${state.destA} TWsbx=${state.destB}`);
 }
-const server = http.createServer((req, res) => {
+// The /send bridge, mirroring bds-xlm/services/horizon/internal/actions_send.go:
+// GET /send?ledger_start=N&ledger_end=M builds the BlockRecords JSON (ledger +
+// transactions + operations) and POSTs it to the kafka-rest proxy
+// (application/vnd.kafka.json.v1+json). TRON blocks come from api.trongrid.io.
+const https = require('https');
+const KAFKA_REST = process.env.KAFKA_REST_URL || 'http://127.0.0.1:8082';
+const KAFKA_TOPIC = process.env.KAFKA_TOPIC || 'tron-blocks';
+function getJson(host, path) {
+  return new Promise((resolve) => {
+    https.get({ hostname: 'api.trongrid.io', path, headers: { 'TRON-PRO-API-KEY': '40ab038d-29ba-42fa-a6f1-6c47ab03898a' } }, (r) => {
+      let b = ''; r.on('data', d => b += d); r.on('end', () => { try { resolve(JSON.parse(b)); } catch (e) { resolve(null); } });
+    }).on('error', () => resolve(null));
+  });
+}
+async function buildBlockRecords(start, end) {
+  const records = [];
+  for (let n = start; n <= end; n++) {
+    const b = await getJson(M, `/wallet/getblockbynum?num=${n}`);
+    if (!b || !b.block_header) continue;
+    const raw = b.block_header.raw_data;
+    const txs = (b.transactions || []).map(t => ({
+      ID: t.txID, Hash: t.txID, Ledger: raw.number,
+      Account: t.raw_data.contract[0].parameter.value.owner_address || '',
+      FeePaid: 0, OperationCount: t.raw_data.contract.length,
+      EnvelopeXdr: t.raw_data_hex || '', ResultXdr: '',
+      MemoType: t.raw_data.memo || '', Signatures: (t.signature || []).join(','),
+      Operations: t.raw_data.contract.map((c, i) => ({ OperationID: t.txID + '-' + i, Type: c.type, Detail: JSON.stringify(c.parameter.value).slice(0, 200), SourceAccount: c.parameter.value.owner_address || '' })),
+    }));
+    records.push({ Value: {
+      ID: raw.number, Hash: b.blockID, PrevHash: raw.parentHash, Sequence: raw.number,
+      TransactionCount: txs.length, SuccessfulTransactionCount: txs.length, FailedTransactionCount: 0,
+      OperationCount: txs.reduce((s, t) => s + t.OperationCount, 0),
+      ClosedAt: raw.timestamp, TotalCoins: '', FeePool: '', BaseFee: 0, BaseReserve: 0,
+      MaxTxSetSize: 0, ProtocolVersion: 0, HeaderXDR: '', Transactions: txs } });
+  }
+  return { Records: records };
+}
+const server = http.createServer(async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
+  if (req.url.startsWith('/send')) {
+    const q = new URL(req.url, 'http://x').searchParams;
+    const start = parseInt(q.get('ledger_start') || '0', 10), end = parseInt(q.get('ledger_end') || String(start), 10);
+    try {
+      const payload = await buildBlockRecords(start, end);
+      const body = JSON.stringify(payload);
+      log(`/send: built ${payload.Records.length} block(s) [${start}..${end}], ${body.length} bytes`);
+      try {
+        const u = new URL(`${KAFKA_REST}/topics/${KAFKA_TOPIC}`);
+        await new Promise((resolve, reject) => {
+          const rq = require('http').request({ hostname: u.hostname, port: u.port || 8082, path: u.pathname, method: 'POST',
+            headers: { 'Content-Type': 'application/vnd.kafka.json.v1+json', 'Content-Length': Buffer.byteLength(body) } }, (rr) => {
+            rr.on('data', () => {}); rr.on('end', resolve);
+          });
+          rq.on('error', reject); rq.write(body); rq.end();
+        });
+        log('/send: delivered to kafka-rest');
+        res.end(JSON.stringify({ ok: true, blocks: payload.Records.length, delivered: true }));
+      } catch (e) {
+        log('/send: kafka-rest unreachable (' + e.message.slice(0, 60) + ') - payload built only');
+        res.end(JSON.stringify({ ok: true, blocks: payload.Records.length, delivered: false }));
+      }
+    } catch (e) { res.end(JSON.stringify({ ok: false, error: e.message })); }
+    return;
+  }
   res.end(JSON.stringify(state));
-}).listen(8011, () => log(`ticker serving :8011 every ${TICK} ms`));
+}).listen(8011, () => log(`ticker serving :8011 every ${TICK} ms (+ /send kafka bridge)`));
 
 setInterval(async () => {
   state.tick++;
