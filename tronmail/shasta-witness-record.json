@@ -1,0 +1,16 @@
+{
+ "witness": "TB4B1RMhoPeivkj4Hebm6tttHjRY9yQFes",
+ "created": true,
+ "info": {
+  "address": "410be88a918d74d0dfd71dc84bd4abf036d0562991",
+  "url": "http://usdt-bridge.local/sr"
+ },
+ "trx": 649.250581,
+ "votes": [
+  {
+   "vote_address": "410be88a918d74d0dfd71dc84bd4abf036d0562991",
+   "vote_count": 3000
+  }
+ ],
+ "at": "2026-12-02T05:50:58.649Z"
+}
