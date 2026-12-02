@@ -1,17 +1,17 @@
 {
- "jr": "TVGtowuJ4RdbSZnCSoxG5pjSJSEc79TQLb",
- "wrapper": "TY5Lt1FVHvNd7SGVuuGwXga5pAYLZRyp7M",
- "router": "TYBt1SiEN6tAUYxziNy7iKNdoy4wafetgi",
- "swap": "TVD7iXNLuP8LoDu9179tfNKuzN7zoZ4Kxh",
- "trigger": "TFxDgQVCrJ74yqhscbtKZ5GtMK7BeBhVcn",
- "resources": "TLPhnZSSVJCXRnZtvLACqySPnDcxLeWEva",
- "holder": "TPFAR5VsKi2QCMF9HfCpurv5wutWME5Xh4",
- "delegator": "TVPD8MuuaJzJQfdJQiEfyuP4qZxy3i7PHC",
+ "jr": "TUqXxdtBNMMxEWBKdrjcnja3WkPMGS79pR",
+ "wrapper": "TEhz6SDMcthJMMoDNqKavKMc9CT4UXHzXG",
+ "router": "TBWuQtN88atBUbS7LZRnFcsZYAMGBBrQpt",
+ "swap": "TPBmD2nzSdJ2iF3mEKzZdkyQYP3J7woJYn",
+ "trigger": "TSX9a8r66LZx5pnMewYVwxiD1M3YFfQbBX",
+ "resources": "TBEdyhKcA6PiGYm2oNeWPNr6DcHFFzsu7L",
+ "holder": "TXRd9j4oyttjnFX1huEx4cbj2i8xqFRCSo",
+ "delegator": "TScPcxXvHt9NeoyxRYmPkfJaVrWdb79cah",
  "balances": {
   "trigger": "236",
   "resources": "100",
   "holder": "114",
   "wrapper": "50"
  },
- "at": "2026-12-02T00:32:56.176Z"
+ "at": "2026-12-02T01:40:11.400Z"
 }
