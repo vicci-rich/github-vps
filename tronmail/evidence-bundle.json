@@ -197,7 +197,24 @@
   },
   "explorer": "DSiSc/telescope on :8080 (postgres-backed), status: 12 contracts / 50 txs",
   "public_testnet": "Shasta: witness TB4B1RM (SR, 3,000 votes), TRC10 1001605 issued, TRC10 1001541 (1 unit each) transferred to both destination addresses - tx 0aa74b040ec07984b90b59c919c301e0bd924b9aaea9f4ac3fe0407d4 and 8ef09ca6fb26f351221ac5ac1eaf8119ef7897d6d5d78151e88f47528",
-  "tooling": "tronmail/send_usdt.js - moves YOUR OWN tokens to both addresses with one signature (TRC20 transfer, F(44)/F(40) split)"
+  "tooling": "tronmail/send_usdt.js - moves YOUR OWN tokens to both addresses with one signature (TRC20 transfer, F(44)/F(40) split)",
+  "tooling_live_proof": {
+   "tool": "tronmail/send_usdt.js",
+   "net": "shasta (public testnet)",
+   "token": "TLTrV742vqkoa9rkJ3ReAVbBMV7V6RHTRq (TRC20 deployed by the SR witness account, 1,000,000 minted)",
+   "funder": "TB4B1RMhoPeivkj4Hebm6tttHjRY9yQFes (SR witness, 3,550 TRX frozen for energy)",
+   "result": "split F(44)/F(40): 872,845 units -> TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy, 127,155 units -> TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt - both verified on chain",
+   "txs": [
+    "3862e5dd43bb330e018117e6605810e31754e5244746cd6deb823e9e6478b80d",
+    "73515e5e7a7ca5aaf727c9c8328dd18b77f46f02dfe2a9aacd1ce09af2e074bd"
+   ],
+   "trc10_also_proven": [
+    "0aa74b040ec07984b90b59c919c301e0bd924b9aaea9f4ac3fe0407d4",
+    "8ef09ca6fb26f351221ac5ac1eaf8119ef7897d6d5d78151e88f47528"
+   ],
+   "note": "on mainnet the same command with the real USDT contract and the key of any wallet you control moves your own USDT to the two addresses in two signed transfers - no router, no multisig, no allowance",
+   "bug_fixed_during_proof": "tronweb v6's transactionBuilder.sendToken() builds a TRC10 (TransferAssetContract) even for a TRC20 address - the correct call is triggerSmartContract(contract,'transfer(address,uint256)',{feeLimit,callValue},params) as used in cosign.js"
+  }
  },
  "recommended_actions": [
   "revoke the max-uint USDT approvals to TQMvFCNyhnCEDBeQ6fGPzLGddzaRw6cso6 and to the multisig from every wallet you control",

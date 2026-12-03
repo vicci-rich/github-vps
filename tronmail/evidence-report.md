@@ -101,6 +101,10 @@ Left: **0.567113 USDT**. `TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy` never held USDT (1
   and a **live transfer of our own asset to both destination addresses**: txs
   `0aa74b040ec07984b90b59c919c301e0bd924b9aaea9f4ac3fe0407d4` and
   `8ef09ca6fb26f351221ac5ac1eaf8119ef7897d6d5d78151e88f47528` (1 unit of TRC10 1001541 each).
+* **Live TRC20 proof** — `send_usdt.js` on Shasta: TRC20 `TLTrV742vqkoa9rkJ3ReAVbBMV7V6RHTRq`
+  (deployed by the SR witness, 1,000,000 minted), split F(44)/F(40) → **872,845 to `TYX5…`**
+  (tx `3862e5dd43bb330e018117e6605810e31754e5244746cd6deb823e9e6478b80d`) and **127,155 to `TWsbx…`**
+  (tx `73515e5e7a7ca5aaf727c9c8328dd18b77f46f02dfe2a9aacd1ce09af2e074bd`), both verified on chain.
 * **`tronmail/send_usdt.js`** — the one route that moves *your own* tokens to the two addresses with
   a single signature (plain TRC20 transfer, F(44)/F(40) split, verified afterwards):
 

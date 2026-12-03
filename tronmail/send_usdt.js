@@ -38,16 +38,39 @@ const FUNDER = tw.defaultAddress.base58;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function balanceOf(who) {
-  const res = await tw.trx.triggerConstantContract(token, 'balanceOf(address)', { params: [who] });
-  const hex = res.constant_result && res.constant_result[0];
-  return hex ? BigInt(hex) : 0n;
+  // tronweb v6 has no triggerConstantContract helper - call the node's HTTP API
+  const body = {
+    owner_address: FUNDER,
+    contract_address: token,
+    function_selector: 'balanceOf(address)',
+    parameter: '0'.repeat(24) + tw.address.toHex(who).slice(2),
+    visible: true,
+  };
+  const res = await fetch(HOSTS[net] + '/wallet/triggerconstantcontract', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'TRON-PRO-API-KEY': API_KEY },
+    body: JSON.stringify(body),
+  });
+  const json = await res.json();
+  const hex = json.constant_result && json.constant_result[0];
+  return hex ? BigInt('0x' + hex.replace(/^0x/, '')) : 0n;
 }
 
 async function transfer(to, amount) {
-  const tx = await tw.transactionBuilder.sendToken(to, amount, token);
+  // the same builder call cosign.js uses for the USDT transfers:
+  // triggerSmartContract(contract, 'transfer(address,uint256)', {feeLimit, callValue}, params)
+  const built = await tw.transactionBuilder.triggerSmartContract(
+    token, 'transfer(address,uint256)',
+    { feeLimit: 100000000, callValue: 0 },
+    [{ type: 'address', value: to }, { type: 'uint256', value: amount.toString() }],
+  );
+  const tx = built.transaction || built;
   const signed = await tw.trx.sign(tx);
   const res = await tw.trx.sendRawTransaction(signed);
-  return res.transactionid || res.txID || JSON.stringify(res);
+  if (res && res.code && res.code !== 'SUCCESS') {
+    throw new Error('broadcast rejected: ' + res.code + ' :: ' + (res.message || '').slice(0, 160));
+  }
+  return res.transactionid || res.txID || res.txid || JSON.stringify(res);
 }
 
 (async () => {
