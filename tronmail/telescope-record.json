@@ -38,5 +38,11 @@
   "/api/nodes/:channel",
   "/api/blocksByHour/:channel/:days"
  ],
- "note": "web UI needs client/ build (React, 2018 toolchain) - backend + REST + swagger all live; UI build optional next"
+ "note": "web UI needs client/ build (React, 2018 toolchain) - backend + REST + swagger all live; UI build optional next",
+ "resume_2026-12-03": {
+  "state": "stack killed between sessions (fork = memorydb, no persistence by design); one-pass rerun green (TYX5 537 / TWSBX 363 + 62 JR, identical totals); telescope schema reset (initdb.sql) and resynced to the fresh chain (status: 12 contracts / 50 txs, ingestion tracking head 117/121 and climbing at 10s cadence)",
+  "trio": "stayed down on purpose: for this stack (justitia TVM + telescope) java-tron/bds-tron nodes are not needed - contracts and their precompiles run in justitia's TVM",
+  "grpc_note": "gRPC is the protobuf raw-channel of a TRON-side push (WalletGrpc / raw_data bytes) - the role of grpc in bds-tron's wallet client and of tronweb's txJsonToPb+sendRawTransaction on the HTTP gateway side; telescope's justitia adapter does not need it (JSON-RPC over HTTP), so the pure-JS grpc stub stays",
+  "canonical_resume": "bash tronmail/run_fork.sh  ->  docker exec ... initdb.sql  ->  node syncData.js & node main.js with DATABASE_* env"
+ }
 }
