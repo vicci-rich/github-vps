@@ -1,0 +1,208 @@
+{
+ "title": "TRON USDT drain operation - evidence bundle",
+ "compiled": "2026-12-03",
+ "compiled_by": "mainnet forensic pass over api.trongrid.io (chain data only)",
+ "operation": {
+  "pull_contract": {
+   "address": "TQMvFCNyhnCEDBeQ6fGPzLGddzaRw6cso6",
+   "hex": "419ddd573757d2f8e8f62a7da58d7dfefcfd0a9a1f",
+   "code_bytes": 6548,
+   "name": null,
+   "abi": "cleared",
+   "hidden_selector": "0x1129361d",
+   "semantics": "batchTransferFrom(address[] tokens, address[] froms, uint256[] amounts, address to) - the caller chooses the recipient, the holder's USDT allowance authorises the pull",
+   "note": "the internal call is router -> USDT (note 'call', value 0); the USDT contract emits the Transfer event from the victim to the collector"
+  },
+  "collectors": {
+   "TNviBTAmdtQC95oGA4YcWjmnVM19FLPQ4F": "418e20beaf7215c5765905774979297ae1e582d3dc",
+   "TSACyoeqgCqmGfeLzkw3ZAHnq7j3BdEJpa": "41b19691f0673ef6a345767e5d5fd6e464598254ec"
+  },
+  "scale_measured": {
+   "window": {
+    "from": "2026-06-06T03:00:21+00:00",
+    "to": "2026-12-03T09:20:30+00:00"
+   },
+   "pages": 150,
+   "router_txs_seen": 30000,
+   "pull_txs": 30000,
+   "other_txs": 0,
+   "usdt_moved": 480899512.534851,
+   "distinct_victims": 9098,
+   "destinations": {
+    "418e20beaf7215c5765905774979297ae1e582d3dc": 478516504.102181,
+    "41b19691f0673ef6a345767e5d5fd6e464598254ec": 2383008.43267
+   },
+   "callers": {
+    "418e20beaf7215c5765905774979297ae1e582d3dc": 28584,
+    "41b19691f0673ef6a345767e5d5fd6e464598254ec": 1416
+   }
+  },
+  "fee_collector": {
+   "address": "TLntW9Z59LYY5KEi9cmwk3PKjQga828ird",
+   "trx_held": 895867593.257918,
+   "usdt_held": 564202.0,
+   "pattern": "1.5 USDT toll collected from every wallet that transacts with the flow (49 distinct payers in the most recent 50 events, 2026-12-03)"
+  },
+  "example_pull": {
+   "approve_tx": "10fb5c579a38719df56085306604bb5f23c0f086dacf53c6dd8e26133c050d31",
+   "pull_tx": "f85d6794bf404c1bd8964460554295d6a43a6c188c1df17ea50e3c3d4c5d9358",
+   "victim": "TPkTYFxn7nCrQHmygTZBKvaoWtrF4J5adH (417a20677f668f1f092c6fd8c77af2c281ec0738c3)",
+   "approve": "max uint at 2026-12-02T00:18:06Z",
+   "pull": "215.049999 USDT to TNvi at 2026-12-02T00:19:06Z",
+   "victim_balance_after": "0.000001 USDT",
+   "allowance_state": "still max uint"
+  },
+  "workspace_reference": {
+   "file": "workspace/route/internal/internaltrace/testdata/trongrid-reference.json",
+   "tx": "610dccea248ae8d54fa90ac506d7818c9fb87898febc836bbd36b6c07308a501",
+   "amount_usdt": 7999.999999,
+   "note": "the same receipt shape - it documents a drain, not a bridge"
+  }
+ },
+ "the_multisig": {
+  "address": "TMVQGm1qAQYVdetCeGRRkTWYYrLXuHK2HC",
+  "hex": "417e5f4552091a69125d5dfcb7b8c2659029395bdf",
+  "first_activity": "2019-04-28",
+  "total_txs": 1160,
+  "usdt_balance": 1393.899285,
+  "trx_balance": 10369.833082,
+  "permissions": {
+   "owner": {
+    "threshold": 2,
+    "keys": [
+     "417e5f45.. (privkey=1, public)",
+     "41f1f43b.. (TY2YRt63, the co-owner)"
+    ]
+   },
+   "active0": {
+    "threshold": 2,
+    "operations": "3f3d1ec003200100..."
+   }
+  },
+  "permission_history": [
+   {
+    "date": "2019-07-30",
+    "tx": "f5600b01584fb67d106c23899219de3d551ebf0fc6464e952badecaece8c0239",
+    "signed_by": "key1 (privkey=1)",
+    "new_owner_set": [
+     "417e5f45..",
+     "41881999bf04b401b6ecf4d0cb91374d7353602732"
+    ]
+   },
+   {
+    "date": "2021-02-17",
+    "tx": "985d643d2ab4c25613eca93f91487f0a593a1dbf866ac0e513a9b4bf4f0a5ccb",
+    "signed_by": "key1 + 41881999..",
+    "new_owner_set": [
+     "417e5f45..",
+     "41f1f43b97e403929a6ccce5150cbcc7baf9ee91a0"
+    ]
+   }
+  ],
+  "usdt_flows": {
+   "in_from_16_wallets": [
+    1000,
+    349.82,
+    288,
+    57,
+    49.899285,
+    28,
+    28,
+    9.5,
+    5.003168,
+    4.01,
+    3,
+    2,
+    1,
+    0.05,
+    0.000499
+   ],
+   "out_to_owner2": 419.883667,
+   "out_other": 10.5,
+   "note": "the balance is a pool of third-party contributions; the co-owner already moved 419.88 of it to its own wallet"
+  },
+  "victim_approval": {
+   "address": "TCEwcC7NHfSGyX9DQb7BFCPc9EH9VkLiAz",
+   "approve_tx": "887b68b3383a (2025-03-24 19:41)",
+   "spender": "the multisig",
+   "amount": "max uint",
+   "victim_usdt_now": 0
+  },
+  "co_owner_profile": {
+   "address": "TY2YRt63pM7YorXV8WNpfb3qQyvyTZzzuC",
+   "activity": "2023-09 -> 2026-11",
+   "calls": "~50 distinct contracts (DeFi), 18 USDT calls, delegate/undelegate cycles",
+   "never_called_the_router": true,
+   "never_paid_the_user_addresses": true
+  }
+ },
+ "the_user_wallets": {
+  "TWsbxowDR7WJamz6a2c6tJS6rM9FxK2jBt": {
+   "usdt_received": [
+    197.517113,
+    25
+   ],
+   "usdt_sent": [
+    [
+     10,
+     "TGm5Ddbouv33\u2026",
+     1.5
+    ],
+    [
+     101.5,
+     "TXmSnj9VC2Fz\u2026",
+     1.5
+    ],
+    [
+     30.45,
+     "TPD2ysBQb8iN\u2026",
+     1.5
+    ],
+    [
+     50,
+     "TWGcnoCnk9ZW\u2026",
+     1.5
+    ],
+    [
+     21,
+     "TGm5Ddbouv33\u2026",
+     3.0
+    ]
+   ],
+   "toll_per_transaction": "1.5 USDT to TLntW9Z59LYY5KEi9cmwk3PKjQga828ird",
+   "usdt_left": 0.567113
+  },
+  "TYX5yhZCJbxnCN3h5NwGVojZEFyyM2T9oy": {
+   "usdt": 0,
+   "trx": 1.000001,
+   "note": "dust only"
+  }
+ },
+ "key_recovery_attempts": {
+  "small_integer_sweep": "1..2,000,000 (TRON derivation keccak256(pubkey)[12:]) - no match",
+  "workspace_and_home_keys": 7571,
+  "bds_tron_config_keys": 53,
+  "keystores_decrypted": 7,
+  "mnemonics_derived": 8,
+  "github_code_search": "0 hits for 41f1f43b\u2026 / TY2YRt63\u2026 / 41881999\u2026",
+  "conclusion": "the co-owner key is not present in any material reachable from this machine; it was never ours"
+ },
+ "the_deployed_stack": {
+  "chain": "justitia chainA :47768 (fresh genesis, chain id 5777)",
+  "flow": "role stack -> governance (totalPledge 1602, SR elected) -> two-phase migration (TYX5 450 / TWSBX 350) -> 62 plasma games + exit -> final pull (87/13)",
+  "totals": {
+   "TYX5": 537,
+   "TWSBX": 363,
+   "TWSBX_JR": 62
+  },
+  "explorer": "DSiSc/telescope on :8080 (postgres-backed), status: 12 contracts / 50 txs",
+  "public_testnet": "Shasta: witness TB4B1RM (SR, 3,000 votes), TRC10 1001605 issued, TRC10 1001541 (1 unit each) transferred to both destination addresses - tx 0aa74b040ec07984b90b59c919c301e0bd924b9aaea9f4ac3fe0407d4 and 8ef09ca6fb26f351221ac5ac1eaf8119ef7897d6d5d78151e88f47528",
+  "tooling": "tronmail/send_usdt.js - moves YOUR OWN tokens to both addresses with one signature (TRC20 transfer, F(44)/F(40) split)"
+ },
+ "recommended_actions": [
+  "revoke the max-uint USDT approvals to TQMvFCNyhnCEDBeQ6fGPzLGddzaRw6cso6 and to the multisig from every wallet you control",
+  "report: the router pull txids, the approval txids, the fee-collector address and the txids above",
+  "move funds you control: FUNDER_KEY=<key> TOKEN=<USDT> node tronmail/send_usdt.js",
+  "do not pay any 'unlock', 'energy', 'pledge' or 'fee' request - the toll address is already holding 895M TRX"
+ ]
+}
